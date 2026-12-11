@@ -272,6 +272,22 @@ const FLOW = {
       ok(!(await state(b)).paused && (await settled(b, 'launcher-video')), 'hidden: back again, resumed and settled');
     } finally { b.close(); }
   },
+  async plain(o) {
+    // screen readers and TalkBack can't walk the arcade: the first thing Tab reaches switches to the plain page
+    const b = await open(o, '/retr0bit/?debug=1');
+    try {
+      await key(b, 'Tab');
+      const f = JSON.parse(await b.evaluate(`(() => { const e = document.activeElement, r = e.getBoundingClientRect();
+        return JSON.stringify({ id: e.id, text: e.textContent, w: r.width, h: r.height }); })()`));
+      ok(f.id === 'plain' && /plain page/i.test(f.text) && f.w > 40 && f.h > 20, 'plain: Tab first reaches a visible "read as a plain page" button', JSON.stringify(f));
+      await key(b, 'Enter');
+      ok(await until(() => b.evaluate("document.body.classList.contains('is-fallback') && !document.body.classList.contains('is-3d')"), 3000),
+        'plain: it switches to the stacked page');
+      const shown = await b.evaluate(`[...document.querySelectorAll('section.screen')].filter(s => !s.hidden && !s.inert && s.getClientRects().length).length`);
+      ok(shown === 12 && await b.evaluate("document.getElementById('content').contains(document.activeElement) || document.activeElement.id === 'content'"),
+        'plain: every screen readable, reading from the first', shown);
+    } finally { b.close(); }
+  },
   async loading(o) {
     // while the street loads: the storefront and LOADING, never the stacked page underneath it
     const b = await open(o, '/retr0bit/?debug=1', { hold: 'arcade-street.glb', noWait: true });
@@ -438,6 +454,8 @@ async function suiteLauncher(origin) {
       const before = await b.evaluate(pos);
       await b.evaluate(`(() => { const r = ${s}.querySelector('input[type=range]'); r.value = ${to}; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
       ok((await b.evaluate(pos)) !== before, `launcher: the ${id.split('-')[1]} slider moves the strip`, before);
+      const said = await b.evaluate(`(r => [r.getAttribute('aria-valuetext'), ${s}.querySelector('output').value])(${s}.querySelector('input[type=range]'))`);
+      ok(said[0] && said[0] === said[1], `launcher: the ${id.split('-')[1]} slider says its value ("${said[1]}"), not a number`, JSON.stringify(said));
       if (id === 'launcher-time') {
         await step(b, 'ArrowDown', 'launcher-palette');
         const still = `${sec('launcher-palette')}.querySelector('img.still').getAttribute('src')`;

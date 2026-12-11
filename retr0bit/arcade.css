@@ -41,7 +41,7 @@ video { display: block; width: 100%; height: auto; background: #000; border-radi
 .qr { display: block; width: 160px; height: 160px; image-rendering: pixelated; margin: 0 0 .75rem; }
 .small { font-size: .85rem; color: #c9bfe0; }
 .foot { max-width: 46rem; margin: 1rem auto 3rem; padding: 0 1rem; font-size: .85rem; color: #c9bfe0; text-align: center; }
-#arcade, #enter, #mute, .start { display: none; }
+#arcade, #enter, #mute, .start, #plain { display: none; }
 .is-fallback #mute { display: inline-flex; }
 
 /* JS on, the 3D still loading: the storefront and LOADING, not the stacked page underneath it
@@ -69,6 +69,11 @@ html:has(.is-3d) { overflow: hidden; height: 100%; }
 .is-3d { overflow: hidden; height: 100%; overscroll-behavior: none; touch-action: none; }
 .is-3d #arcade { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
 .is-3d #mute { display: inline-flex; }
+/* the first stop for Tab, screen readers and TalkBack: the walk can't be read aloud, the plain page can */
+.is-3d #plain { display: block; position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); z-index: 60;
+  padding: .6rem .9rem; font-size: .8rem; color: var(--night); background: var(--yellow); border: 0; border-radius: 6px; cursor: pointer; }
+#content:focus { outline: none; }   /* focused only to start reading there */
+.is-3d #plain:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .is-3d .front { position: fixed; inset: auto 0 max(6vh, env(safe-area-inset-bottom)) 0; max-width: none; padding: 0; pointer-events: none; }
 .is-3d .front > :not(#enter) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .is-3d #enter { display: inline-block; pointer-events: auto; font-size: clamp(1rem, 2.6vw, 1.4rem); padding: .8rem 1.4rem;

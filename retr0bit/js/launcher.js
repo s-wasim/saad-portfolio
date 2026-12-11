@@ -35,11 +35,13 @@ export function createLauncher(sections, { sound, store, arcade, mode }) {
     el.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
     el.style.backgroundPosition = `${(frame % cols) / (cols - 1) * 100}% ${Math.floor(frame / cols) / (rows - 1) * 100}%`;
   }
+  // the shown value is also what a screen reader says for the slider (not "18")
+  const say = (el, text) => { el.querySelector('output').value = text; el.querySelector('input[type=range]').setAttribute('aria-valuetext', text); };
   const sliders = {
-    'launcher-time': (el, i) => { sprite(el.querySelector('.sprite'), i); el.querySelector('output').value = clock(i * 40); },
+    'launcher-time': (el, i) => { sprite(el.querySelector('.sprite'), i); say(el, clock(i * 40)); },
     'launcher-limit': (el, i) => {
       sprite(el.querySelector('.sprite'), i);
-      el.querySelector('output').value = `Used ${hm(LIMIT_MIN * (0.5 + 0.5 * i / 23))} of ${hm(LIMIT_MIN).replace(' 0m', '')}`;
+      say(el, `Used ${hm(LIMIT_MIN * (0.5 + 0.5 * i / 23))} of ${hm(LIMIT_MIN).replace(' 0m', '')}`);
     },
   };
   for (const [id, draw] of Object.entries(sliders)) {

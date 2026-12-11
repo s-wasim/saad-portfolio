@@ -56,7 +56,7 @@ async function boot() {
   // the room failed to load (or stalled): leave the walk for the stacked page, every screen readable
   function toStacked(err) {
     if (body.classList.contains('is-fallback')) return;
-    console.info('retr0bit: the room did not load, showing the plain page —', err?.message);
+    if (err) console.info('retr0bit: the room did not load, showing the plain page —', err.message);
     lock = true;
     arcade.pause();
     sound.music(false);
@@ -158,6 +158,13 @@ async function boot() {
   $('#start-minimal-retro-launcher').addEventListener('click', () => launcher.start());
 
   arcade.interior.catch(toStacked);
+  // screen readers: the plain page, read from its first screen
+  $('#plain').addEventListener('click', () => {
+    toStacked();
+    const content = $('#content');
+    content.tabIndex = -1;
+    content.focus();
+  });
   bindInput(window, createGate(), onStep);
   addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') arcade.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1);
