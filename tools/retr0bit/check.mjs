@@ -194,6 +194,54 @@ const FLOW = {
       await shot(b, 'flow-phone');
     } finally { b.close(); }
   },
+  async landscape(o) {
+    // a phone on its side is still flat mode: what matters on each screen fits without scrolling
+    const within = sel => `(() => { const s = document.querySelector('section.screen:not([hidden])'), e = s && s.querySelector('${sel}');
+      if (!e) return 'missing ${sel}'; const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 || Math.round(r.top) + '..' + Math.round(r.bottom) + ' of ' + innerHeight; })()`;
+    let b = await open(o, '/retr0bit/?debug=1', { width: 844, height: 390, mobile: true });
+    try {
+      ok((await state(b)).mode === 'flat', 'landscape: flat mode', JSON.stringify(await state(b)));
+      await click(b, '#enter');
+      await until(() => b.evaluate("window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 10000);
+      await step(b, 'ArrowDown', 'rpg-home');
+      const town = await b.evaluate(within('.rpg-dialog')), canvas = await b.evaluate(within('.rpg-canvas'));
+      ok(town === true && canvas === true, 'landscape: the town and its words both on screen', 'dialogue ' + town + ', town ' + canvas);
+      await shot(b, 'flow-landscape-town');
+    } finally { b.close(); }
+    b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1', { width: 844, height: 390, mobile: true });
+    try {
+      await settled(b, 'launcher-video');
+      ok(await b.evaluate(within('video#promo')) === true, 'landscape: the promo fits', await b.evaluate(within('video#promo')));
+      for (const [id, last] of [['launcher-weather', '.pick'], ['launcher-time', '.slide'], ['launcher-palette', '.pick:last-of-type'],
+        ['launcher-drawer', '.demo > button'], ['launcher-limit', '.slide']]) {
+        await step(b, 'ArrowDown', id);
+        const ph = await b.evaluate(within('.phone')), ctl = await b.evaluate(within(last));
+        ok(ph === true && ctl === true, `landscape: ${id} shows the phone beside its controls`, 'phone ' + ph + ', controls ' + ctl);
+      }
+      await shot(b, 'flow-landscape-demo');
+    } finally { b.close(); }
+  },
+  async swipe(o) {
+    // a small phone: a screen taller than the phone scrolls under the finger, and steps only from its end
+    const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1', { width: 360, height: 640, mobile: true });
+    const swipe = dy => b.evaluate(`(() => { const s = document.querySelector('section.screen:not([hidden])'), el = s.querySelector('p');
+      const t = (y) => new Touch({ identifier: 1, target: el, clientX: 180, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(400)], changedTouches: [t(400)], bubbles: true }));
+      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(400 - ${dy})], bubbles: true })); })()`);
+    try {
+      await settled(b, 'launcher-video');
+      for (const id of ['launcher-weather', 'launcher-time', 'launcher-palette']) await step(b, 'ArrowDown', id);
+      const room = await b.evaluate(`(() => { const s = document.querySelector('[data-step="launcher-palette"]'); return s.scrollHeight - s.clientHeight; })()`);
+      ok(room > 0, 'swipe: the palette screen is taller than a small phone', room);
+      await sleep(700);
+      await swipe(200);
+      await sleep(900);
+      ok((await state(b)).step === 'launcher-palette', 'swipe: a swipe that can scroll the screen does not step', (await state(b)).step);
+      await b.evaluate(`(() => { const s = document.querySelector('[data-step="launcher-palette"]'); s.scrollTop = s.scrollHeight; })()`);
+      await swipe(200);
+      ok(await settled(b, 'launcher-drawer'), 'swipe: from the end of the screen it steps on', (await state(b)).step);
+    } finally { b.close(); }
+  },
   async resize(o) {
     const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1');
     try {

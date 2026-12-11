@@ -168,6 +168,29 @@ html:has(.is-3d) { overflow: hidden; height: 100%; }
 .is-flat [data-step="launcher-play"] .qr { display: none; }
 .is-flat .screen.launcher video#promo { width: auto; max-width: 100%; max-height: 62vh; margin: 0 auto; }
 
+/* phones on their side: the town beside its words, each demo phone beside its words and controls */
+@media (orientation: landscape) {
+  .is-flat .screen { padding: calc(18px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    calc(18px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  .is-flat .screen.rpg { padding: 0; }
+  .is-flat .rpg-stage { display: flex; align-items: flex-start; gap: 14px;
+    inset: calc(12px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto max(12px, env(safe-area-inset-left)); }
+  .is-flat .rpg-canvas { flex: none; width: auto; height: calc(100vh - 24px);
+    height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .is-flat .screen.rpg h2 { top: calc(22px + env(safe-area-inset-top)); left: max(22px, calc(env(safe-area-inset-left) + 22px)); }
+  .is-flat .rpg-dialog { flex: 1; margin: 60px 0 0; }   /* under the sound button */
+  .is-flat .screen.has-demo { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto 1fr;
+    column-gap: 28px; align-content: start; }
+  .is-flat .screen.has-demo .demo { display: contents; }
+  .is-flat .screen.has-demo .phone { grid-column: 1; grid-row: 1 / -1; margin: 0; height: calc(100vh - 36px);
+    height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .is-flat .screen.has-demo > :not(.demo), .is-flat .screen.has-demo .demo > :not(.phone) { grid-column: 2; align-self: start; }
+  .is-flat .screen.has-demo > h2 { margin-right: 120px; }   /* clear of the sound button */
+  .is-flat .demo .pick { justify-content: flex-start; }
+  .is-flat .demo > button { margin: 0; justify-self: start; }
+  .is-flat .screen.launcher video#promo { max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); }
+}
+
 /* ---- machine 3: its screen stays off; a paper note is taped over it ---- */
 .is-3d .screen.soon { background: none; display: grid; place-items: center; }
 .is-3d .screen.soon::after { display: none; }
