@@ -451,3 +451,80 @@ def llms_full_txt(site, text):
                 t['description'], '', c['summary'], ''] + ['- ' + h for h in c['how']]
         out += ['', 'Stack: ' + ', '.join(c['stack']), 'By the numbers: ' + ', '.join(c['numbers']), '']
     return '\n'.join(out)
+
+
+# ---- /retr0bit -------------------------------------------------------------
+
+import re as _re
+
+_EMAIL = _re.compile(r'(?<![\w.+:/-])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)')
+
+
+def _md_inline(text):
+    s = escape(text, quote=False)
+    s = _EMAIL.sub(r'<a href="mailto:\1">\1</a>', s)
+    s = _re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', r'<a href="\2">\1</a>', s)
+    s = _re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', s)
+    return _re.sub(r'(?<!\w)_(.+?)_(?!\w)', r'<em>\1</em>', s)
+
+
+def md_to_html(md):
+    """The Markdown PRIVACY.md uses: headings, paragraphs, '- ' lists (indented lines continue an item),
+    **bold**, _italic_, [links](url) and bare e-mail addresses."""
+    out = []
+    for block in _re.split(r'\n\s*\n', md.strip()):
+        lines = block.split('\n')
+        head = _re.match(r'(#{1,2}) (.*)', lines[0])
+        if head and len(lines) == 1:
+            n = len(head.group(1))
+            out.append('<h%d>%s</h%d>' % (n, _md_inline(head.group(2).strip()), n))
+        elif lines[0].startswith('- '):
+            items = []
+            for line in lines:
+                if line.startswith('- '):
+                    items.append(line[2:].strip())
+                else:
+                    items[-1] += ' ' + line.strip()
+            out.append('<ul>%s</ul>' % ''.join('<li>%s</li>' % _md_inline(i) for i in items))
+        else:
+            out.append('<p>%s</p>' % _md_inline(' '.join(l.strip() for l in lines)))
+    return '\n'.join(out)
+
+
+def retr0bit_privacy_page(site, md):
+    """/retr0bit/minimal-retro-launcher/privacy/: the app's privacy policy, linked from Play Console."""
+    path = '/retr0bit/minimal-retro-launcher/privacy/'
+    r = site['retr0bit']
+    return '''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy | Minimal Retro Launcher</title>
+<meta name="description" content="What Minimal Retro Launcher does with your data: no accounts, no ads, no analytics.">
+<link rel="canonical" href="%(canonical)s">
+<link rel="preload" href="/cv/assets/fonts/silkscreen-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Silkscreen;font-weight:700;font-display:swap;src:url(/cv/assets/fonts/silkscreen-700-latin.woff2) format("woff2")}
+:root{color-scheme:dark}
+html{background:#141032}
+body{margin:0 auto;max-width:42rem;padding:2.5rem 1.25rem 4rem;color:#fff6e0;
+  font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2{font-family:Silkscreen,monospace;font-weight:700;line-height:1.25;letter-spacing:.02em}
+h1{font-size:1.6rem;color:#ffa840;margin:0 0 .75rem}
+h2{font-size:1.1rem;color:#ffe070;margin:2.25rem 0 .5rem}
+a{color:#ffa840}
+a:focus-visible{outline:2px solid #ffe070;outline-offset:2px}
+li{margin:.4rem 0}
+strong{color:#fff}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #3a1b5c;font-size:.9rem;color:#c9bfe0}
+</style>
+</head>
+<body>
+<main>
+%(body)s
+</main>
+<footer>%(name)s &middot; <a href="mailto:%(email)s">%(email)s</a></footer>
+</body>
+</html>
+''' % {'canonical': url(site, path), 'body': md_to_html(md), 'name': esc(r['name']), 'email': esc(r['email'])}
