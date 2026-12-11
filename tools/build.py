@@ -93,6 +93,9 @@ def generate(site, text):
     out['cv/work/index.html'] = pages.work_index(site, text)
     for c in site['cases']:
         out['cv/work/%s/index.html' % c['slug']] = pages.case_page(site, c, text)
+    if 'retr0bit' in site:
+        out['retr0bit/minimal-retro-launcher/privacy/index.html'] = pages.retr0bit_privacy_page(
+            site, read(ROOT / 'data' / 'retr0bit' / 'privacy.md'))
     return out
 
 
