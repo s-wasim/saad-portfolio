@@ -330,24 +330,30 @@ const FLOW = {
     try {
       await settled(b, 'launcher-video');
       // the camera is recorded every frame: a cross-fade jumps from the old view to the new one, a flight
-      // passes through the room. The fade's two 150 ms timers are what take the time, so the wall clock
-      // is allowed 300 ms plus two of SwiftShader's frames (each can pass 400 ms on a loaded machine).
-      await b.evaluate(`window.__t0 = 0; window.__t1 = 0; window.__d = []; window.__gap = 0;
-        const a = window.__r0b.arcade, from = a.camera.position.clone(); let last = 0;
-        a.onFrame(now => { if (window.__t0 && !window.__t1) { window.__d.push(a.camera.position.distanceTo(from));
-          if (last) window.__gap = Math.max(window.__gap, now - last); last = now; } });
+      // passes through the room. The camera moves when a frame draws, so where it ended up is read on the
+      // first frame after arrival. The fade is two 150 ms timers; SwiftShader's software frames hold the
+      // page's timers back, so the wall clock is allowed 300 ms plus two of the longest frame gap or timer
+      // stall seen during the step.
+      await b.evaluate(`window.__t0 = 0; window.__t1 = 0; window.__d = []; window.__gap = 0; window.__stall = 0; window.__far = -1;
+        const a = window.__r0b.arcade, from = a.camera.position.clone(); let last = 0, farNext = false, lt = 0;
+        a.onFrame(now => {
+          if (farNext) { window.__far = a.camera.position.distanceTo(from); farNext = false; }
+          if (window.__t0 && !window.__t1) { window.__d.push(a.camera.position.distanceTo(from));
+            if (last) window.__gap = Math.max(window.__gap, now - last); last = now; } });
+        const iv = setInterval(() => { const n = performance.now();
+          if (window.__t0 && !window.__t1) { if (lt) window.__stall = Math.max(window.__stall, n - lt - 10); lt = n; } }, 10);
         addEventListener('keydown', () => { window.__t0 = performance.now(); }, { capture: true, once: true });
         (function poll() { const s = window.__r0b.state();
           if (window.__t0 && s.step === 'rpg-gate' && a.at() === 'm1' && !a.moving()) {
-            window.__t1 = performance.now(); window.__far = a.camera.position.distanceTo(from); }
+            window.__t1 = performance.now(); farNext = true; clearInterval(iv); }
           else setTimeout(poll, 5); })()`);
       await key(b, 'ArrowUp');
-      await until(() => b.evaluate('window.__t1 > 0'), 8000, 20);
-      const r = JSON.parse(await b.evaluate('JSON.stringify({ ms: window.__t1 - window.__t0, gap: window.__gap, far: window.__far, d: window.__d })'));
+      await until(() => b.evaluate('window.__far >= 0'), 8000, 20);
+      const r = JSON.parse(await b.evaluate('JSON.stringify({ ms: window.__t1 - window.__t0, gap: Math.max(window.__gap, window.__stall), far: window.__far, d: window.__d })'));
       const between = r.d.filter(x => x > 0.01 && x < r.far - 0.01).length, done = r.ms > 0;
       ok(done && between === 0 && r.far > 1, 'reduced: a step between machines cuts, with no flight between',
         done ? 'moved ' + (+r.far).toFixed(2) + ', frames ' + JSON.stringify(r.d.map(x => +x.toFixed(2))) : 'the step did not finish in 8 s');
-      ok(done && r.ms <= 300 + Math.max(100, 2 * r.gap), 'reduced: and takes about 300 ms', Math.round(r.ms) + ' ms, frames up to ' + Math.round(r.gap) + ' ms apart');
+      ok(done && r.ms <= 300 + Math.max(100, 2 * r.gap), 'reduced: and takes about 300 ms', Math.round(r.ms) + ' ms, frames or timers up to ' + Math.round(r.gap) + ' ms late');
       const q = "window.__r0b.arcade.camera.quaternion.toArray().map(v => v.toFixed(5)).join()";
       await sleep(800);                       // let a frame or two draw the new stop
       const before = await b.evaluate(q);
