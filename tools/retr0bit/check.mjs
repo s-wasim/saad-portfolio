@@ -55,6 +55,16 @@ async function suiteScene(origin) {
     ok(await b.evaluate('window.__arcade.doors()') === 0, 'doors close fully');
     const bloom = await b.evaluate('window.__arcade.bloom && {s: window.__arcade.bloom.strength, t: window.__arcade.bloom.threshold}');
     ok(bloom && bloom.s <= 0.35 && bloom.t >= 1.15, 'bloom within the v3 ceiling', JSON.stringify(bloom));
+    // desktop extras: dust drifting in the lamp light, the string lights twinkling
+    const extras = () => b.evaluate(`(() => { const s = window.__arcade.scene, d = s.getObjectByName('dust');
+      let bulb = null; s.traverse(o => { if (!bulb && o.material && o.material.name === 'glow_bulb_0') bulb = o.material; });
+      return JSON.stringify({ n: d ? d.geometry.attributes.position.count : 0, p: d ? d.geometry.attributes.position.array[1].toFixed(4) : null,
+        c: bulb ? bulb.color.r.toFixed(4) : null }); })()`);
+    const e0 = JSON.parse(await extras());
+    await sleep(1500);
+    const e1 = JSON.parse(await extras());
+    ok(e0.n > 0 && e0.p !== e1.p, 'desktop: dust drifts in the room', JSON.stringify([e0, e1]));
+    ok(e0.c !== null && e0.c !== e1.c, 'desktop: the string lights twinkle', JSON.stringify([e0, e1]));
     ok(b.log.length === 0, 'no console errors', b.log.join(' | '));
   } finally { b.close(); }
 }
@@ -180,6 +190,7 @@ const FLOW = {
       const r = await b.evaluate(`(() => { const r = document.querySelector('[data-step="rpg-home"]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
       ok(r[0] <= 0 && r[1] <= 0 && r[2] >= 390 && r[3] >= 844, 'phone: the screen fills the phone', JSON.stringify(r));
       ok((await state(b)).paused, 'phone: 3D paused behind it');
+      ok(!(await b.evaluate("!!window.__r0b.arcade.scene.getObjectByName('dust')")), 'phone: no dust (desktop only)');
       await shot(b, 'flow-phone');
     } finally { b.close(); }
   },

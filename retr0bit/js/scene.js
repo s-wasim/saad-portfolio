@@ -200,6 +200,49 @@ export async function createArcade(canvas, { base = '/retr0bit/assets/', phone =
     addStop('mid', 'Cam_mid');
     logoSign('Logo_Back');
     for (const n of [1, 2, 3]) setPower('m' + n, false);
+    if (!phone && !reducedMotion) addDust();
+  }
+
+  // ---- desktop extras: dust drifting in the lamp light, and the string lights twinkling ----
+  const DUST = 140, ROOM = { x: 3.6, y0: 0.3, y1: 2.8, z0: -12.2, z1: -1.4 };
+  let dust = null;
+  function addDust() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const g = c.getContext('2d'), r = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 16, 16);
+    const pos = new Float32Array(DUST * 3), seed = new Float32Array(DUST);
+    for (let i = 0; i < DUST; i++) {
+      pos[i * 3] = (Math.random() * 2 - 1) * ROOM.x;
+      pos[i * 3 + 1] = ROOM.y0 + Math.random() * (ROOM.y1 - ROOM.y0);
+      pos[i * 3 + 2] = ROOM.z0 + Math.random() * (ROOM.z1 - ROOM.z0);
+      seed[i] = Math.random() * 100;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({ size: 0.022, map: new THREE.CanvasTexture(c), color: '#ffd9a8', transparent: true,
+      opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+    dust = new THREE.Points(geo, mat);
+    dust.name = 'dust';
+    dust.userData.seed = seed;
+    scene.add(dust);
+  }
+  function drift(dt, t) {
+    if (!dust) return;
+    const p = dust.geometry.attributes.position, a = p.array, seed = dust.userData.seed;
+    for (let i = 0; i < DUST; i++) {
+      const k = seed[i];
+      a[i * 3] += Math.sin(t * 0.21 + k) * 0.018 * dt;
+      a[i * 3 + 1] += (Math.sin(t * 0.17 + k * 1.3) * 0.012 - 0.004) * dt;
+      a[i * 3 + 2] += Math.cos(t * 0.19 + k * 0.7) * 0.018 * dt;
+      if (a[i * 3 + 1] < ROOM.y0) a[i * 3 + 1] = ROOM.y1;        // settles, and is stirred up again
+    }
+    p.needsUpdate = true;
+    for (let i = 0; i < 5; i++) {                                  // string lights: each colour on its own slow breath
+      const g = glows.get('glow_bulb_' + i);
+      if (g) g.mat.color.copy(g.color).multiplyScalar(g.boost * (0.88 + 0.12 * Math.sin(t * 0.8 + i * 1.7)));
+    }
   }
 
   // ---- the camera ----
@@ -315,6 +358,7 @@ export async function createArcade(canvas, { base = '/retr0bit/assets/', phone =
       const g = glows.get('glow_start_' + stop.slice(1));
       if (g) g.mat.color.copy(g.color).multiplyScalar(on ? (Math.sin(now / 1000 * 5) > 0 ? 1.3 : 0.5) : 0.6);
     }
+    drift(dt, now / 1000);
     frameFns.forEach(fn => fn(now));
   }
   function renderNow() { tick(performance.now()); composer ? composer.render() : renderer.render(scene, camera); }
