@@ -254,9 +254,10 @@ const FLOW = {
       await key(b, 'ArrowUp');
       await until(() => b.evaluate('window.__t1 > 0'), 8000, 20);
       const r = JSON.parse(await b.evaluate('JSON.stringify({ ms: window.__t1 - window.__t0, gap: window.__gap, far: window.__far, d: window.__d })'));
-      const between = r.d.filter(x => x > 0.01 && x < r.far - 0.01).length;
-      ok(between === 0 && r.far > 1, 'reduced: a step between machines cuts, with no flight between', JSON.stringify(r.d.map(x => +x.toFixed(2))));
-      ok(r.ms <= 300 + Math.max(100, 2 * r.gap), 'reduced: and takes about 300 ms', Math.round(r.ms) + ' ms, frames up to ' + Math.round(r.gap) + ' ms apart');
+      const between = r.d.filter(x => x > 0.01 && x < r.far - 0.01).length, done = r.ms > 0;
+      ok(done && between === 0 && r.far > 1, 'reduced: a step between machines cuts, with no flight between',
+        done ? 'moved ' + (+r.far).toFixed(2) + ', frames ' + JSON.stringify(r.d.map(x => +x.toFixed(2))) : 'the step did not finish in 8 s');
+      ok(done && r.ms <= 300 + Math.max(100, 2 * r.gap), 'reduced: and takes about 300 ms', Math.round(r.ms) + ' ms, frames up to ' + Math.round(r.gap) + ' ms apart');
       const q = "window.__r0b.arcade.camera.quaternion.toArray().map(v => v.toFixed(5)).join()";
       await sleep(800);                       // let a frame or two draw the new stop
       const before = await b.evaluate(q);
