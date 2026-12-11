@@ -389,6 +389,11 @@ async function suiteLauncher(origin) {
     ok(await b.evaluate("window.__r0b.sound.unlocked()") && !(await b.evaluate(visible('#start-minimal-retro-launcher'))), 'launcher: sound on, prompt gone');
     // weather: each button swaps the playing clip
     await step(b, 'ArrowDown', 'launcher-weather');
+    // the demo clips have no sound: they stay muted whatever the sound button says, so the browser always lets them play
+    const clipsMuted = "[...document.querySelectorAll('video:not(#promo)')].every(v => v.muted)";
+    const soundOn = !(await b.evaluate('window.__r0b.store.muted()'));
+    await key(b, 'm'); await key(b, 'm');
+    ok(soundOn && await b.evaluate(clipsMuted), 'launcher: with the sound on, the silent demo clips stay muted');
     let changed = 0, last = null;
     for (const w of ['partly', 'overcast', 'rain', 'thunder', 'snow', 'sunny']) {
       await click(b, `[data-step="launcher-weather"] [data-w="${w}"]`);    // a real mouse click, through the 3D screen

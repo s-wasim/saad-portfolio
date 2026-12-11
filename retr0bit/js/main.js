@@ -16,10 +16,11 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 const mode = () => (PHONE.matches ? 'flat' : 'overlay');
 const videos = () => [...document.querySelectorAll('video')];
 
-// sound and its button work in every mode, the stacked fallback included
+// sound and its button work in every mode, the stacked fallback included. Only the promo has a
+// soundtrack: the demo clips stay muted, so the browser lets them play without a click.
 const store = createMuteStore();
 const sound = createSound({ store });
-bindMuteButton($('#mute'), store, { videos });
+bindMuteButton($('#mute'), store, { videos: () => [$('#promo')] });
 
 const steps = buildSteps(MACHINES);
 const startId = body.dataset.start && body.dataset.start !== 'street'
