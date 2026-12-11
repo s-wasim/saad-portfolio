@@ -119,3 +119,66 @@ class Pages(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RpgArt(unittest.TestCase):
+    """Machine 1's pixel art, drawn by tools/retr0bit/rpg_art.py."""
+    DIR = ROOT / 'retr0bit' / 'assets' / 'rpg'
+
+    def test_tiles(self):
+        from PIL import Image
+        w, h = Image.open(self.DIR / 'tiles.png').size
+        self.assertEqual(w, 256)
+        self.assertEqual(h % 16, 0)
+
+    def test_hero(self):
+        from PIL import Image
+        im = Image.open(self.DIR / 'hero.png').convert('RGB')
+        self.assertEqual(im.size, (48, 96))
+        self.assertIn((0x20, 0x30, 0x4a), {c for _, c in im.getcolors(10000)})
+
+
+def probe(path):
+    """ffprobe's view of a media file: {'streams': [...], 'format': {...}}."""
+    import subprocess
+    out = subprocess.run(['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', str(path)],
+                         capture_output=True, text=True, check=True).stdout
+    return json.loads(out)
+
+
+class Media(unittest.TestCase):
+    """The promo, the demo recordings and the Play QR (tools/retr0bit/encode_media.sh, record_demo.mjs, make_qr.py)."""
+    M = ROOT / 'retr0bit' / 'media'
+    D = M / 'demo'
+    WEATHER = ['sunny', 'partly', 'overcast', 'rain', 'thunder', 'snow']
+    PALETTES = ['gb', 'amber', 'c64', 'mono', 'plasma']
+
+    def test_every_file_exists(self):
+        names = ['promo-16x9.mp4', 'promo-9x16.mp4', 'promo-16x9.webp', 'promo-9x16.webp', 'play-qr.svg']
+        demo = (['weather-%s.mp4' % w for w in self.WEATHER] + ['time.webp', 'limit.webp', 'home.webp', 'drawer.mp4']
+                + ['palette-%s-%s.webp' % (p, t) for p in self.PALETTES for t in ('light', 'dark')])
+        missing = [n for n in names if not (self.M / n).exists()] + [n for n in demo if not (self.D / n).exists()]
+        self.assertEqual(missing, [])
+
+    def test_promos(self):
+        for name, (w, h) in (('promo-16x9.mp4', (1280, 720)), ('promo-9x16.mp4', (720, 1280))):
+            info = probe(self.M / name)
+            video = next(s for s in info['streams'] if s['codec_type'] == 'video')
+            self.assertEqual((video['width'], video['height']), (w, h), name)
+            self.assertAlmostEqual(float(info['format']['duration']), 70, delta=1, msg=name)
+            self.assertLessEqual((self.M / name).stat().st_size, 4_000_000, name)
+
+    def test_short_clips_are_small_and_silent(self):
+        for name in ['weather-%s.mp4' % w for w in self.WEATHER] + ['drawer.mp4']:
+            self.assertLessEqual((self.D / name).stat().st_size, 400_000, name)
+            self.assertFalse([s for s in probe(self.D / name)['streams'] if s['codec_type'] == 'audio'], name)
+
+    def test_sprite_strips(self):
+        for name in ('time.webp', 'limit.webp'):
+            self.assertLessEqual((self.D / name).stat().st_size, 1_200_000, name)
+            self.assertEqual(Image.open(self.D / name).size[0], 6 * 360, name)
+
+    def test_qr(self):
+        svg = (self.M / 'play-qr.svg').read_text()
+        self.assertIn('<svg', svg)
+        self.assertLessEqual(len(svg.encode()), 20_000)
