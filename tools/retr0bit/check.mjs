@@ -277,6 +277,16 @@ const FLOW = {
       ok(shown === 12, 'fallback: all 12 screens readable', shown);
       ok(await b.evaluate(visible('#mute')), 'fallback: the sound button is there');
     } finally { b.close(); }
+    // the room's own model fails after the street has loaded: the stacked page, not a dead end
+    const stacked = async (b, label) => {
+      ok(await until(() => b.evaluate("document.body.classList.contains('is-fallback') && !document.body.classList.contains('is-3d')"), 20000), label);
+      const shown = await b.evaluate(`[...document.querySelectorAll('section.screen')].filter(s => !s.hidden && !s.inert && s.getClientRects().length).length`);
+      ok(shown === 12, label + ': all 12 screens readable', shown);
+    };
+    b = await open(o, '/retr0bit/?debug=1', { block: 'arcade-interior.glb', noWait: true });
+    try { await stacked(b, 'fallback: the room failing to load gives the stacked page'); } finally { b.close(); }
+    b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1', { block: 'arcade-interior.glb', noWait: true });
+    try { await stacked(b, 'fallback: on a deep link too'); } finally { b.close(); }
     b = await open(o, '/retr0bit/?debug=1', { noWait: true, args: ['--disable-webgl', '--disable-3d-apis'] });
     try {
       ok(await until(() => b.evaluate("document.body.classList.contains('is-fallback')"), 3000), 'fallback: no WebGL gives the stacked page at once');

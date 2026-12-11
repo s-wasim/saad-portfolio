@@ -43,6 +43,11 @@ export function createScreenLayer(sections, { quad, mode }) {
       update();
     },
     hide() { if (active) off(active); active = null; },
+    /** Every screen back in the page, as the stacked fallback reads it. */
+    release() {
+      sections.forEach(el => { el.hidden = false; el.inert = false; el.style.transform = ''; el.classList.remove('crt-on'); });
+      active = null;
+    },
     update,
     active: () => active,
   };

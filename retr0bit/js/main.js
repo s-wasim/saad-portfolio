@@ -52,6 +52,22 @@ async function boot() {
     holdPause = p;
     if (p || document.visibilityState === 'hidden') arcade.pause(); else arcade.resume();
   };
+  // the room failed to load (or stalled): leave the walk for the stacked page, every screen readable
+  function toStacked(err) {
+    if (body.classList.contains('is-fallback')) return;
+    console.info('retr0bit: the room did not load, showing the plain page —', err?.message);
+    lock = true;
+    arcade.pause();
+    sound.music(false);
+    sound.hum(false);
+    videos().forEach(v => v.pause());
+    stage.remove();
+    layer.release();
+    body.classList.remove('is-3d', 'is-flat', 'entered', 'at-end');
+    body.classList.add('is-fallback');
+    foot.inert = false;
+  }
+
   const nudge = () => { enter.classList.remove('nudge'); void enter.offsetWidth; enter.classList.add('nudge'); };
   const startButton = step => sections.get(step.id)?.querySelector('.start') || null;
   // a machine with something on its screen; machine 3 ('dark') stays off behind its note
@@ -103,8 +119,10 @@ async function boot() {
     if (travel) {
       layer.hide();
       setPaused(false);
-      if (from.stop === 'street' && arcade.doors() < 1) { sound.play('bell'); await arcade.setDoors(true); }
-      await arcade.goTo(to.stop);
+      try {
+        if (from.stop === 'street' && arcade.doors() < 1) { sound.play('bell'); await arcade.setDoors(true); }
+        await arcade.goTo(to.stop);
+      } catch (err) { toStacked(err); walk.settle(); return; }
       if (to.stop === 'street') await arcade.setDoors(false);
       if (lit(to)) { arcade.setPower(to.stop, true); sound.play('crt-on'); }
     } else if (to.machine) sound.play('step');
@@ -128,14 +146,17 @@ async function boot() {
     sound.play('bell');
     sound.hum(true);
     body.classList.add('entered');
-    await arcade.setDoors(true);
-    await arcade.goTo('inside');
-    walk.unlock();
+    try {
+      await arcade.setDoors(true);
+      await arcade.goTo('inside');
+      walk.unlock();
+    } catch (err) { toStacked(err); }
     entering = false;
   });
   // PRESS START: machine 2's promo starts with the sound (the prompt stays if the browser refuses)
   $('#start-minimal-retro-launcher').addEventListener('click', () => launcher.start());
 
+  arcade.interior.catch(toStacked);
   bindInput(window, createGate(), onStep);
   addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') arcade.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1);
@@ -153,6 +174,7 @@ async function boot() {
     }
   });
   const onMode = () => {
+    if (body.classList.contains('is-fallback')) return;
     const flat = mode() === 'flat';
     body.classList.toggle('is-flat', flat);
     enter.textContent = flat ? 'TAP TO ENTER' : 'CLICK TO ENTER';
@@ -175,9 +197,11 @@ async function boot() {
   const first = walk.current();
   if (first.id !== 'street') {
     body.classList.add('entered');
-    await arcade.setDoors(true, { instant: true });
-    await arcade.goTo('inside', { instant: true });
-    await arcade.goTo(first.stop, { duration: 1.5 });
+    try {
+      await arcade.setDoors(true, { instant: true });
+      await arcade.goTo('inside', { instant: true });
+      await arcade.goTo(first.stop, { duration: 1.5 });
+    } catch (err) { toStacked(err); return; }
     if (lit(first)) { arcade.setPower(first.stop, true); sound.play('crt-on'); }
   }
   show(first);

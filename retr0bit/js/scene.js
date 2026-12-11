@@ -22,7 +22,8 @@ function webglOK(canvas) {
   try { return !!(canvas.getContext('webgl2') || canvas.getContext('webgl')); } catch { return false; }
 }
 
-export async function createArcade(canvas, { base = '/retr0bit/assets/', phone = false, reducedMotion = false, timeoutMs = 12000 } = {}) {
+export async function createArcade(canvas, { base = '/retr0bit/assets/', phone = false, reducedMotion = false, timeoutMs = 12000,
+  interiorTimeoutMs = 30000 } = {}) {
   if (!window.WebGLRenderingContext || !webglOK(document.createElement('canvas'))) throw new Error('no WebGL');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -134,7 +135,9 @@ export async function createArcade(canvas, { base = '/retr0bit/assets/', phone =
   const street = (await Promise.race([load(base + 'arcade-street.glb'), timeout(timeoutMs)])).scene;
   prepare(street);
   scene.add(street);
-  const interiorP = load(base + 'arcade-interior.glb').then(g => { prepare(g.scene); scene.add(g.scene); onInterior(g.scene); return g.scene; });
+  // the room loads behind the street; if it fails or stalls, the page falls back (main.js listens on `interior`)
+  const interiorP = Promise.race([load(base + 'arcade-interior.glb'), timeout(interiorTimeoutMs)])
+    .then(g => { prepare(g.scene); scene.add(g.scene); onInterior(g.scene); return g.scene; });
   interiorP.catch(() => {});
 
   const node = name => scene.getObjectByName(name);
@@ -366,6 +369,7 @@ export async function createArcade(canvas, { base = '/retr0bit/assets/', phone =
 
   return {
     goTo,
+    interior: interiorP,
     setDoors(open, { instant = false } = {}) {
       doorFrom = doorT; doorTo = open ? 1 : 0;
       if (instant) { doorT = doorTo; applyDoors(); return Promise.resolve(); }
