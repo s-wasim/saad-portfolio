@@ -176,7 +176,8 @@ class Media(unittest.TestCase):
     def test_sprite_strips(self):
         for name in ('time.webp', 'limit.webp'):
             self.assertLessEqual((self.D / name).stat().st_size, 1_200_000, name)
-            self.assertEqual(Image.open(self.D / name).size[0], 6 * 360, name)
+            with Image.open(self.D / name) as im:
+                self.assertEqual(im.size[0], 6 * 360, name)
 
     def test_qr(self):
         svg = (self.M / 'play-qr.svg').read_text()
