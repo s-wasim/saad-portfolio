@@ -98,13 +98,15 @@ def generate(site, text):
             site, read(ROOT / 'data' / 'retr0bit' / 'privacy.md'))
         arcade = read(ROOT / 'retr0bit' / 'index.html')
         for app in site['retr0bit']['apps']:
-            out['retr0bit/%s/index.html' % app['slug']] = pages.retr0bit_app_page(arcade, app)
+            out['retr0bit/%s/index.html' % app['slug']] = pages.retr0bit_app_page(site, arcade, app)
     return out
 
 
 def public_paths(site):
     return (['/', '/cv/', '/cv/work/'] + ['/cv/work/%s/' % c['slug'] for c in site['cases']]
-            + ['/services/'] + ['/services/%s/' % s['slug'] for s in site['services']] + ['/services/faq/'])
+            + ['/services/'] + ['/services/%s/' % s['slug'] for s in site['services']] + ['/services/faq/']
+            + (['/retr0bit/'] + ['/retr0bit/%s/' % a['slug'] for a in site['retr0bit']['apps']]
+               + ['/retr0bit/minimal-retro-launcher/privacy/'] if 'retr0bit' in site else []))
 
 
 def build(allow_missing=False):
@@ -148,6 +150,12 @@ def build(allow_missing=False):
     for svc in site['services']:
         hub = fill_region(hub, 'svc:' + svc['slug'], pages.price_line(svc))
     write(ROOT / 'services' / 'index.html', hub)
+
+    if 'retr0bit' in site:
+        arcade = read(ROOT / 'retr0bit' / 'index.html')
+        title, desc = head_text(arcade)
+        write(ROOT / 'retr0bit' / 'index.html',
+              fill_region(arcade, 'seo', '\n' + pages.retr0bit_seo(site, '/retr0bit/', title, desc) + '\n'))
 
     write(ROOT / 'sitemap.xml', pages.sitemap(site, public_paths(site)))
     write(ROOT / 'robots.txt', pages.robots(site))

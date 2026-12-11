@@ -84,9 +84,37 @@ class Pages(unittest.TestCase):
         for p in ARCADE:
             self.assertEqual(re.findall(r'data-step="([\w-]+)"', read(p)), self.STEPS, p)
 
-    def test_noindex_until_launch(self):
-        for p in ARCADE + ['retrobit/index.html']:
-            self.assertIn('<meta name="robots" content="noindex">', read(p), p)
+    def test_indexable(self):
+        for p in ARCADE:
+            self.assertNotIn('noindex', read(p), p)
+        self.assertIn('<meta name="robots" content="noindex">', read('retrobit/index.html'))   # the old address only forwards
+
+    def test_launch_listings(self):
+        site = json.loads(read('data/site.json'))
+        xml = read('sitemap.xml')
+        for path in ('/retr0bit/', '/retr0bit/minimal-retro-launcher/', '/retr0bit/minimal-retro-launcher/privacy/'):
+            self.assertIn('<loc>%s%s</loc>' % (site['origin'], path), xml)
+        play = site['retr0bit']['apps'][0]['play']
+        for f in ('llms.txt', 'llms-full.txt'):
+            self.assertIn('Retr0Bit', read(f), f)
+            self.assertIn(play, read(f), f)
+
+    def test_app_structured_data(self):
+        app = read('retr0bit/minimal-retro-launcher/index.html')
+        lds = [json.loads(m) for m in re.findall(r'<script type="application/ld\+json">(.*?)</script>', app, re.S)]
+        mob = [x for x in lds if x.get('@type') == 'MobileApplication']
+        self.assertEqual(len(mob), 1, lds)
+        m = mob[0]
+        self.assertEqual((m['name'], m['operatingSystem'], m['applicationCategory']),
+                         ('Minimal Retro Launcher', 'Android', 'LifestyleApplication'))
+        self.assertEqual((m['offers']['price'], m['offers']['priceCurrency']), ('0', 'USD'))
+        self.assertEqual(m['url'], 'https://play.google.com/store/apps/details?id=com.swasim.minretrolauncher')
+        self.assertEqual(m['publisher'], {'@type': 'Organization', 'name': 'Retr0Bit', 'email': 's.w150700@hotmail.com'})
+        for p in ARCADE:
+            self.assertIn('<meta property="og:image" content="https://saad-dev.com/retr0bit/media/og.jpg">', read(p), p)
+        self.assertIn('<meta property="og:url" content="https://saad-dev.com/retr0bit/minimal-retro-launcher/">', app)
+        with Image.open(ROOT / 'retr0bit/media/og.jpg') as im:
+            self.assertEqual(im.size, (1200, 630))
 
     def test_start_and_canonical(self):
         app = read('retr0bit/minimal-retro-launcher/index.html')
@@ -117,7 +145,7 @@ class Pages(unittest.TestCase):
 
     def test_app_page_is_generated(self):
         site = json.loads(read('data/site.json'))
-        self.assertEqual(read(ARCADE[1]), pages.retr0bit_app_page(read(ARCADE[0]), site['retr0bit']['apps'][0]))
+        self.assertEqual(read(ARCADE[1]), pages.retr0bit_app_page(site, read(ARCADE[0]), site['retr0bit']['apps'][0]))
 
     def test_no_app_code_shipped(self):
         bad = re.compile(r'SkyRenderer|SolarClock|Paywall|Lockdown|UsageMath|PixelGlyphs|mrl-core|window\.MRL')

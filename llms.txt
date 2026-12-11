@@ -29,6 +29,12 @@ Fixed quotes after a free 20-minute audit; 50% up front, 50% on delivery; two mo
 - [self_spawnAgents](https://saad-dev.com/cv/work/self-spawn-agents/): Multi-agent system · guardrails. Four agents, no human in the revenue loop — and a profit-blind ethics auditor that can veto the other three. Frozen-config hashes, a sandboxed code generator, capped budgets per child. 140 tests.
 - [ai_knowledge_bot](https://saad-dev.com/cv/work/ai-knowledge-bot/): RAG · cited answers. Point it at a codebase, ask it how onboarding works. Every answer carries file:line citations, so a wrong answer is falsifiable in one click.
 
+## Retr0Bit: retro-styled Android apps
+
+Retr0Bit is Saad's label for small, pixel-art Android apps. The developer page is an arcade you walk through, one machine per app: https://saad-dev.com/retr0bit/.
+
+- [Minimal Retro Launcher](https://saad-dev.com/retr0bit/minimal-retro-launcher/): A pixel-art home screen with a live weather sky and a gentle screen-time limit. Free on Google Play: https://play.google.com/store/apps/details?id=com.swasim.minretrolauncher
+
 ## Profiles
 
 - https://github.com/s-wasim

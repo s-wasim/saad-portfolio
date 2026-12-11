@@ -393,6 +393,20 @@ def cv_faqs(text):
     return out
 
 
+def retr0bit_llms(site):
+    """Retr0Bit, Saad's label for retro-styled Android apps: what it is, each app and its Play link."""
+    if 'retr0bit' not in site:
+        return []
+    r = site['retr0bit']
+    lines = ['', '## Retr0Bit: retro-styled Android apps', '',
+             "Retr0Bit is Saad's label for small, pixel-art Android apps. The developer page is an arcade you "
+             'walk through, one machine per app: %s.' % url(site, '/retr0bit/'), '']
+    for a in r['apps']:
+        lines.append('- [%s](%s): %s. Free on Google Play: %s' % (a['name'], url(site, '/retr0bit/%s/' % a['slug']),
+                                                               a['description'], a['play']))
+    return lines
+
+
 def llms_txt(site, text):
     """A short, linked index: who this is, what is on offer, where the detail lives."""
     p = site['person']
@@ -412,6 +426,7 @@ def llms_txt(site, text):
     for c in site['cases']:
         lines.append('- [%s](%s): %s. %s' % (case_text(text, c['repo'])['title'], url(site, '/cv/work/%s/' % c['slug']),
                                              c['kind'], case_text(text, c['repo'])['description']))
+    lines += retr0bit_llms(site)
     lines += ['', '## Profiles', ''] + ['- %s' % u for u in p['same_as']]
     lines += ['', '## Optional', '',
               '- [Full text](%s): every service, price, question and project in one file' % url(site, '/llms-full.txt'), '']
@@ -443,6 +458,7 @@ def llms_full_txt(site, text):
         out += ['- %s: %s' % tuple(item) for item in s['included']]
         out += [''] + ['Q: %s\nA: %s\n' % tuple(qa) for qa in s['faqs']]
     out += ['## Questions small businesses ask', ''] + ['Q: %s\nA: %s\n' % tuple(qa) for qa in site['faqs']]
+    out += retr0bit_llms(site)[1:] + ['']
     out += ['## Public work', '']
     for c in site['cases']:
         t = case_text(text, c['repo'])
@@ -502,7 +518,7 @@ def retr0bit_privacy_page(site, md):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy policy | Minimal Retro Launcher</title>
 <meta name="description" content="What Minimal Retro Launcher does with your data: no accounts, no ads, no analytics.">
-<link rel="canonical" href="%(canonical)s">
+%(seo)s
 <link rel="preload" href="/cv/assets/fonts/silkscreen-700-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Silkscreen;font-weight:700;font-display:swap;src:url(/cv/assets/fonts/silkscreen-700-latin.woff2) format("woff2")}
@@ -527,17 +543,42 @@ footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #3a1b5c;font-size:.
 <footer>%(name)s &middot; <a href="mailto:%(email)s">%(email)s</a></footer>
 </body>
 </html>
-''' % {'canonical': url(site, path), 'body': md_to_html(md), 'name': esc(r['name']), 'email': esc(r['email'])}
+''' % {'seo': seo_head(site, path, 'Privacy policy | Minimal Retro Launcher',
+                       'What Minimal Retro Launcher does with your data: no accounts, no ads, no analytics.',
+                       '/retr0bit/media/og.jpg', 'website'),
+       'body': md_to_html(md), 'name': esc(r['name']), 'email': esc(r['email'])}
 
 
-def retr0bit_app_page(html, app):
+def mobile_app_ld(site, app):
+    """schema.org MobileApplication for one Retr0Bit app (free, on Google Play)."""
+    r = site['retr0bit']
+    return {'@context': 'https://schema.org', '@type': 'MobileApplication', 'name': app['name'],
+            'operatingSystem': 'Android', 'applicationCategory': 'LifestyleApplication',
+            'description': app['description'] + '.', 'url': app['play'],
+            'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'},
+            'publisher': {'@type': 'Organization', 'name': r['name'], 'email': r['email']}}
+
+
+def retr0bit_seo(site, path, title, description):
+    """The @seo region of an arcade page: canonical, share card and the apps' structured data."""
+    return seo_head(site, path, title, description, '/retr0bit/media/og.jpg', 'website',
+                    [mobile_app_ld(site, a) for a in site['retr0bit']['apps']])
+
+
+def _fill(html, name, content):
+    start, end = '<!--@%s-->' % name, '<!--/@%s-->' % name
+    a, b = html.index(start) + len(start), html.index(end)
+    return html[:a] + content + html[b:]
+
+
+def retr0bit_app_page(site, html, app):
     """/retr0bit/<slug>/: the arcade page itself, opening on that app's machine, with the app's own head."""
     subs = [(r'<title>[^<]*</title>', '<title>%s</title>' % esc(app['title'])),
             (r'<meta name="description" content="[^"]*">', '<meta name="description" content="%s.">' % esc(app['description'])),
-            (r'<link rel="canonical" href="[^"]*">',
-             '<link rel="canonical" href="https://saad-dev.com/retr0bit/%s/">' % esc(app['slug'])),
             (r'data-start="street"', 'data-start="launcher-video"')]
     for pattern, new in subs:
         html, n = _re.subn(pattern, lambda m: new, html, count=1)
         assert n == 1, 'retr0bit/index.html has no %s' % pattern
-    return html
+    path = '/retr0bit/%s/' % app['slug']
+    seo = retr0bit_seo(site, path, app['title'], app['description'] + '.')
+    return _fill(html, 'seo', '\n' + seo + '\n')
