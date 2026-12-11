@@ -33,6 +33,7 @@ async function boot() {
   try {
     const { createArcade } = await import('./scene.js');
     arcade = await createArcade($('#arcade'), { phone: mode() === 'flat', reducedMotion: REDUCED.matches });
+    if (body.classList.contains('is-fallback')) { arcade.pause(); return; }   // the head's timer gave up first: stay stacked
   } catch (err) {
     body.classList.add('is-fallback');    // the stacked page, as with JS off, plus the sound button
     console.info('retr0bit: 3D unavailable, showing the plain page —', err.message);

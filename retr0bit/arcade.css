@@ -44,6 +44,15 @@ video { display: block; width: 100%; height: auto; background: #000; border-radi
 #arcade, #enter, #mute, .start { display: none; }
 .is-fallback #mute { display: inline-flex; }
 
+/* JS on, the 3D still loading: the storefront and LOADING, not the stacked page underneath it
+   (main.js then adds .is-3d or .is-fallback; an inline timer in the head falls back after 20 s) */
+.js .r0b:not(.is-3d):not(.is-fallback) :is(#content, .foot) { display: none; }
+.js .r0b:not(.is-3d):not(.is-fallback) .front { min-height: 100vh; min-height: 100dvh; padding-top: 0;
+  display: flex; flex-direction: column; justify-content: center; }
+.js .r0b:not(.is-3d):not(.is-fallback) .front::after { content: "LOADING..."; margin-top: 1.25rem;
+  font: 700 1rem/1 var(--pixel); letter-spacing: .12em; color: var(--yellow); animation: blink 1.6s steps(2, jump-none) infinite; }
+@media (prefers-reduced-motion: reduce) { .js .r0b .front::after { animation: none; } }
+
 /* ---- the mute button (3D and fallback): always on top, always findable ---- */
 #mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 50;
   min-width: 44px; min-height: 44px; align-items: center; gap: .5rem; padding: .55rem .8rem;

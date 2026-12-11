@@ -101,6 +101,9 @@ async function open(origin, path, opts = {}) {
   const b = await launch(null, opts);
   await b.send('Page.addScriptToEvaluateOnNewDocument', { source: COUNT_AUDIO });
   if (opts.init) await b.send('Page.addScriptToEvaluateOnNewDocument', { source: opts.init });
+  if (opts.hold) {   // the request never answers: the page waits on it
+    await b.send('Fetch.enable', { patterns: [{ urlPattern: '*' + opts.hold + '*' }] });
+  }
   if (opts.block) {
     await b.send('Fetch.enable', { patterns: [{ urlPattern: '*' + opts.block + '*' }] });
     b.on('Fetch.requestPaused', p => b.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'Failed' }));
@@ -267,6 +270,19 @@ const FLOW = {
       ok((await state(b)).paused && (await b.evaluate("document.getElementById('promo').paused")), 'hidden: 3D and video pause');
       await set('visible');
       ok(!(await state(b)).paused && (await settled(b, 'launcher-video')), 'hidden: back again, resumed and settled');
+    } finally { b.close(); }
+  },
+  async loading(o) {
+    // while the street loads: the storefront and LOADING, never the stacked page underneath it
+    const b = await open(o, '/retr0bit/?debug=1', { hold: 'arcade-street.glb', noWait: true });
+    try {
+      await sleep(1500);
+      const r = JSON.parse(await b.evaluate(`JSON.stringify({ content: ${visible('#content')}, foot: ${visible('.foot')}, store: ${visible('.storefront')},
+        word: getComputedStyle(document.querySelector('.front'), '::after').content, cls: document.body.className })`));
+      ok(!r.content && !r.foot && r.store && /LOADING/.test(r.word), 'loading: the storefront and LOADING while the 3D loads, not the stacked page', JSON.stringify(r));
+      await shot(b, 'flow-loading');
+      ok(await until(() => b.evaluate("document.body.classList.contains('is-fallback')"), 16000), 'loading: a street that never arrives ends on the stacked page');
+      ok(await b.evaluate(visible('#content')), 'loading: whose screens then show');
     } finally { b.close(); }
   },
   async fallback(o) {
