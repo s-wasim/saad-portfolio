@@ -32,7 +32,8 @@ class Landing(unittest.TestCase):
         return re.findall(r'<a class="door"[^>]*data-door="(\w+)"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S)
 
     def test_landing_links_without_js(self):
-        self.assertEqual([(d, h) for d, h, _ in self.doors()], [('cv', '/cv/'), ('services', '/services/')])
+        self.assertEqual([(d, h) for d, h, _ in self.doors()],
+                         [('cv', '/cv/'), ('services', '/services/'), ('retr0bit', '/retr0bit/')])
 
     def test_landing_labels(self):
         text = {d: re.sub(r'<[^>]+>', ' ', body) for d, _, body in self.doors()}
@@ -40,12 +41,16 @@ class Landing(unittest.TestCase):
         self.assertIn('AI/ML and data engineer · agents in production', text['cv'])
         self.assertIn('Services', text['services'])
         self.assertIn('Websites &amp; systems for small businesses', text['services'])
+        import html as htmllib
+        self.assertIn('Retr0Bit', htmllib.unescape(text['retr0bit']))
+        self.assertIn('Retro apps & games for Android', htmllib.unescape(text['retr0bit']))
 
     def test_preview_assets_exist(self):
         from PIL import Image
-        for name in ('cv', 'services'):
+        for name in ('cv', 'services', 'retr0bit'):
             with Image.open(ROOT / 'assets/landing' / (name + '.webp')) as im:
                 self.assertGreaterEqual(im.width, 1600)
+            self.assertIn('<link rel="preload" as="image" href="/assets/landing/%s.webp">' % name, read('index.html'))
 
     def test_landing_assets_linked(self):
         html = read('index.html')

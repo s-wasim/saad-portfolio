@@ -109,7 +109,7 @@ body[data-active=""] .veil { opacity: 0; }
 }
 .door:not(.on):hover { background: rgba(255, 255, 255, .66); }
 .door-title {
-  font: 600 clamp(40px, 5vw, 88px)/1 'Hanken Grotesk', system-ui, sans-serif;
+  font: 600 clamp(34px, 3.6vw, 64px)/1 'Hanken Grotesk', system-ui, sans-serif;
   letter-spacing: -.025em;
   transition: color .3s ease;
 }
@@ -127,7 +127,7 @@ body[data-active=""] .veil { opacity: 0; }
 }
 .door.on .door-go { transform: translate(3px, -3px); }
 .door:focus-visible:not(.on) { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink); }
-.cursor, .scan, .rim { display: none; }
+.cursor, .scan, .rim, .bulbs { display: none; }
 
 /* the other door, while a preview is showing: smoked glass, so the preview stays the picture */
 body[data-active="cv"] .door[data-door="services"],
@@ -226,6 +226,55 @@ html.glass-svg .door[data-door="services"].on {
   mix-blend-mode: screen;
 }
 
+/* ---------- Retr0Bit door: the arcade's marquee ---------- */
+.preview[data-for="retr0bit"] .img { background-image: url('retr0bit.webp'); inset: -12%; }   /* less zoom: the sign and both windows stay in */
+body[data-active="retr0bit"] .stage { background-color: #0A0716; }
+body[data-active="retr0bit"] .preview[data-for="retr0bit"] { opacity: 1; transform: scale(1); }
+body[data-active="retr0bit"] .preview[data-for="retr0bit"] .img { animation-play-state: running; }
+body.leaving[data-active="retr0bit"] .preview[data-for="retr0bit"] { transform: scale(1.35); }
+body.leaving[data-active="retr0bit"] .veil { background-color: #0A0716; }
+body[data-active="cv"] .door[data-door="retr0bit"],
+body[data-active="services"] .door[data-door="retr0bit"],
+body[data-active="retr0bit"] .door:not([data-door="retr0bit"]) {
+  background: rgba(20, 16, 28, .22);
+  border-color: rgba(255, 255, 255, .28);
+  color: rgba(255, 255, 255, .92);
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+  backdrop-filter: blur(8px) saturate(1.2);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 24px 60px -30px rgba(0, 0, 0, .6);
+}
+body[data-active="cv"] .door[data-door="retr0bit"] :is(.door-sub, .door-go),
+body[data-active="services"] .door[data-door="retr0bit"] :is(.door-sub, .door-go),
+body[data-active="retr0bit"] .door:not([data-door="retr0bit"]) :is(.door-sub, .door-go) { color: rgba(255, 255, 255, .78); }
+
+.door[data-door="retr0bit"].on {
+  background: radial-gradient(120% 90% at 50% 0%, #2a1650, #141032 70%);
+  color: #FFF6E0;
+  border-color: transparent;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px #3A1B5C, 0 0 50px 6px rgba(255, 61, 139, .28), 0 30px 70px -30px rgba(0, 0, 0, .6);
+}
+.door[data-door="retr0bit"].on .door-title {
+  font-family: 'Silkscreen', monospace; font-weight: 400; letter-spacing: .02em; font-size: clamp(20px, 1.75vw, 34px);
+  background: linear-gradient(90deg, #FFB347 0 47%, #FF3D8B 47% 60%, #9B7BFF 60%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 10px rgba(255, 61, 139, .45));
+}
+.door[data-door="retr0bit"].on .door-sub {
+  font-family: 'Silkscreen', monospace; font-size: clamp(11px, .8vw, 14px); letter-spacing: .06em; color: #FFE070;
+}
+.door[data-door="retr0bit"].on .door-go { color: #FFE070; font-family: 'Silkscreen', monospace; }
+.door[data-door="retr0bit"].on .door-go::before { content: 'PRESS START '; font-size: .5em; vertical-align: middle; letter-spacing: .08em; }
+/* chasing lights: a ring of bulbs that steps half a bulb at a time */
+.door[data-door="retr0bit"].on .bulbs {
+  display: block; position: absolute; inset: 9px; border-radius: 8px; pointer-events: none;
+  --b: radial-gradient(circle, #FFE070 0 2.5px, rgba(255, 224, 112, .25) 3.5px, transparent 5px);
+  background: var(--b) 0 0 / 20px 10px repeat-x, var(--b) 0 100% / 20px 10px repeat-x,
+              var(--b) 0 0 / 10px 20px repeat-y, var(--b) 100% 0 / 10px 20px repeat-y;
+  animation: chase .5s steps(2) infinite;
+}
+@keyframes chase { to { background-position: 20px 0, -20px 100%, 0 -20px, 100% 20px; } }
+
 /* ---------- click: zoom through into the page ---------- */
 body.leaving .doors { opacity: 0; transform: scale(.92); }
 body.leaving .preview { transition: opacity .3s ease, transform .55s cubic-bezier(.7, 0, .2, 1); }
@@ -240,7 +289,7 @@ body.tap .preview, body.tap .door, body.tap .stage, body.tap .veil { transition-
 
 /* ---------- phones and touch: stacked ---------- */
 @media (max-width: 760px), (hover: none) and (max-width: 1024px) {
-  .doors { flex-direction: column; width: min(88vw, 560px); height: min(62vh, 560px); }
+  .doors { flex-direction: column; width: min(88vw, 560px); height: min(78vh, 680px); }
   .door { border-radius: 26px; }
   .door-title { font-size: clamp(38px, 11vw, 64px); }
   .door-sub { font-size: 15px; }
@@ -251,6 +300,6 @@ body.tap .preview, body.tap .door, body.tap .stage, body.tap .veil { transition-
   .preview { transform: none !important; transition: opacity .25s ease; }
   .preview .img { animation: none; inset: -8%; }
   .door { transition-duration: .15s; transform: none; }
-  .door[data-door="cv"].on .cursor, .door[data-door="cv"].on .scan { animation: none; }
+  .door[data-door="cv"].on .cursor, .door[data-door="cv"].on .scan, .door[data-door="retr0bit"].on .bulbs { animation: none; }
   body.leaving .doors { transform: none; }
 }
