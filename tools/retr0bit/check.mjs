@@ -90,6 +90,7 @@ const COUNT_AUDIO = `(() => { const A = window.AudioContext; if (!A) return; win
 async function open(origin, path, opts = {}) {
   const b = await launch(null, opts);
   await b.send('Page.addScriptToEvaluateOnNewDocument', { source: COUNT_AUDIO });
+  if (opts.init) await b.send('Page.addScriptToEvaluateOnNewDocument', { source: opts.init });
   if (opts.block) {
     await b.send('Fetch.enable', { patterns: [{ urlPattern: '*' + opts.block + '*' }] });
     b.on('Fetch.requestPaused', p => b.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'Failed' }));
@@ -297,7 +298,92 @@ async function suiteRpg(origin) {
   } finally { b.close(); }
 }
 
-const SUITES = { scene: suiteScene, flow: suiteFlow, rpg: suiteRpg };
+// ---- machine 2: the launcher's video, guided demo and Play stop ----
+const sec = id => `document.querySelector('[data-step="${id}"]')`;
+// the walk takes one step per 650 ms; a key inside that is (rightly) ignored
+async function step(b, k, id) { await sleep(700); await key(b, k); return settled(b, id); }
+async function suiteLauncher(origin) {
+  console.log('\n# launcher');
+  const playing = "(() => { const v = document.getElementById('promo'); return !v.paused && v.currentTime > 0; })()";
+  let b = await open(origin, '/retr0bit/minimal-retro-launcher/?debug=1');
+  try {
+    await settled(b, 'launcher-video');
+    ok(await until(() => b.evaluate(visible('#start-minimal-retro-launcher')), 6000) && await b.evaluate("document.activeElement.id === 'start-minimal-retro-launcher'"),
+      'launcher: a deep link shows PRESS START, focused');
+    await key(b, 'Enter');
+    ok(await until(() => b.evaluate(playing), 8000), 'launcher: Enter on PRESS START plays the promo');
+    ok(await b.evaluate("window.__r0b.sound.unlocked()") && !(await b.evaluate(visible('#start-minimal-retro-launcher'))), 'launcher: sound on, prompt gone');
+    // weather: each button swaps the playing clip
+    await step(b, 'ArrowDown', 'launcher-weather');
+    let changed = 0, last = null;
+    for (const w of ['partly', 'overcast', 'rain', 'thunder', 'snow', 'sunny']) {
+      await click(b, `[data-step="launcher-weather"] [data-w="${w}"]`);    // a real mouse click, through the 3D screen
+      await sleep(300);
+      const src = await b.evaluate(`${sec('launcher-weather')}.querySelector('video.clip.on').getAttribute('src')`);
+      if (src && src !== last && src.includes(w)) changed++;
+      last = src;
+    }
+    ok(changed === 6, 'launcher: each weather button swaps the clip (mouse clicks reach the screen)', changed + '/6');
+    await shot(b, 'launcher-weather');
+    // the time and limit sliders scrub their strips
+    for (const [id, to] of [['launcher-time', 30], ['launcher-limit', 20]]) {
+      await step(b, 'ArrowDown', id);     // time comes after weather; limit after the drawer
+      const s = sec(id);
+      const pos = `getComputedStyle(${s}.querySelector('.sprite')).backgroundPosition`;
+      const before = await b.evaluate(pos);
+      await b.evaluate(`(() => { const r = ${s}.querySelector('input[type=range]'); r.value = ${to}; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      ok((await b.evaluate(pos)) !== before, `launcher: the ${id.split('-')[1]} slider moves the strip`, before);
+      if (id === 'launcher-time') {
+        await step(b, 'ArrowDown', 'launcher-palette');
+        const still = `${sec('launcher-palette')}.querySelector('img.still').getAttribute('src')`;
+        const seen = new Set([await b.evaluate(still)]);
+        for (const p of ['amber', 'c64', 'mono', 'plasma', 'gb'])
+          { await b.evaluate(`${sec('launcher-palette')}.querySelector('[data-p="${p}"]').click()`); seen.add(await b.evaluate(still)); }
+        await b.evaluate(`${sec('launcher-palette')}.querySelector('[data-t]').click()`);
+        seen.add(await b.evaluate(still));
+        ok(seen.size === 6, 'launcher: palette buttons and the dark toggle swap the still', [...seen].join(' '));
+        await step(b, 'ArrowDown', 'launcher-drawer');
+        await b.evaluate(`${sec('launcher-drawer')}.querySelector('button.act').click()`);
+        ok(await until(() => b.evaluate(`(() => { const v = ${sec('launcher-drawer')}.querySelector('video'); return v.currentTime > 0; })()`), 6000),
+          'launcher: OPEN DRAWER plays the drawer clip');
+      }
+    }
+    ok(await step(b, 'ArrowDown', 'launcher-play') && await b.evaluate(visible(`[data-step="launcher-play"] .qr`)), 'launcher: the QR shows on a desktop');
+    await shot(b, 'launcher-play');
+    await step(b, 'ArrowDown', 'soon-note');
+    ok(await b.evaluate(`[...document.querySelectorAll('[data-machine="minimal-retro-launcher"] video')].every(v => v.paused)`),
+      'launcher: leaving machine 2 pauses all its videos');
+  } finally { b.close(); }
+
+  b = await open(origin, '/retr0bit/?debug=1');
+  try {
+    await click(b, '#enter');
+    await until(() => b.evaluate("window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 10000);
+    for (const id of ['rpg-home', 'rpg-workshop', 'rpg-hall', 'rpg-gate', 'launcher-video']) { await step(b, 'ArrowDown', id); await sleep(700); }
+    ok(await until(() => b.evaluate(playing), 8000) && !(await b.evaluate(visible('#start-minimal-retro-launcher'))),
+      'launcher: through the doors, the promo plays at once with no PRESS START');
+  } finally { b.close(); }
+
+  b = await open(origin, '/retr0bit/minimal-retro-launcher/?debug=1', { init: "localStorage.setItem('retr0bit.muted', '1')" });
+  try {
+    await settled(b, 'launcher-video');
+    await until(() => b.evaluate(visible('#start-minimal-retro-launcher')), 6000);
+    await click(b, '#start-minimal-retro-launcher');
+    ok(await until(() => b.evaluate(playing), 8000) && await b.evaluate("document.getElementById('promo').muted"),
+      'launcher: muted beforehand, PRESS START plays the promo muted');
+  } finally { b.close(); }
+
+  b = await open(origin, '/retr0bit/minimal-retro-launcher/?debug=1', { width: 390, height: 844, mobile: true });
+  try {
+    await settled(b, 'launcher-video');
+    ok(/promo-9x16\.mp4$/.test(await b.evaluate("document.getElementById('promo').getAttribute('src') || ''")), 'launcher: phones get the 9:16 promo');
+    await shot(b, 'launcher-phone');
+    for (const id of ['launcher-weather', 'launcher-time', 'launcher-palette', 'launcher-drawer', 'launcher-limit', 'launcher-play']) await step(b, 'ArrowDown', id);
+    ok(!(await b.evaluate(visible(`[data-step="launcher-play"] .qr`))), 'launcher: no QR on a phone');
+  } finally { b.close(); }
+}
+
+const SUITES = { scene: suiteScene, flow: suiteFlow, rpg: suiteRpg, launcher: suiteLauncher };
 const which = process.argv[2] || 'all';
 const { server, port } = await serve(0);
 const origin = `http://127.0.0.1:${port}`;

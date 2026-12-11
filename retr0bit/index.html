@@ -56,25 +56,50 @@
     </video>
     <button class="start" id="start-minimal-retro-launcher" type="button" hidden>PRESS START</button>
   </section>
-  <section class="screen launcher" data-step="launcher-weather" data-machine="minimal-retro-launcher">
+  <section class="screen launcher has-demo" data-step="launcher-weather" data-machine="minimal-retro-launcher">
     <h2>Weather</h2>
     <p>Live pixel weather: clouds, rain, snow and thunderstorms, from the weather where you are.</p>
+    <div class="demo" data-demo="weather">
+      <div class="phone"><video class="clip on" muted loop playsinline preload="none" aria-hidden="true"></video><video class="clip" muted loop playsinline preload="none" aria-hidden="true"></video></div>
+      <div class="pick" role="group" aria-label="Weather">
+        <button type="button" data-w="sunny" aria-pressed="true">SUNNY</button><button type="button" data-w="partly" aria-pressed="false">CLOUDY</button><button type="button" data-w="overcast" aria-pressed="false">OVERCAST</button><button type="button" data-w="rain" aria-pressed="false">RAIN</button><button type="button" data-w="thunder" aria-pressed="false">STORM</button><button type="button" data-w="snow" aria-pressed="false">SNOW</button>
+      </div>
+    </div>
   </section>
-  <section class="screen launcher" data-step="launcher-time" data-machine="minimal-retro-launcher">
+  <section class="screen launcher has-demo" data-step="launcher-time" data-machine="minimal-retro-launcher">
     <h2>Day to night</h2>
     <p>The sun and moon move with the real time where you are, and the moon shows tonight's phase.</p>
+    <div class="demo" data-demo="time">
+      <div class="phone"><div class="sprite" data-src="/retr0bit/media/demo/time.webp" data-cols="6" data-rows="6" role="img" aria-label="The home screen at the chosen time"></div></div>
+      <label class="slide"><span>TIME OF DAY <output>12:00 PM</output></span><input type="range" min="0" max="35" value="18"></label>
+    </div>
   </section>
-  <section class="screen launcher" data-step="launcher-palette" data-machine="minimal-retro-launcher">
+  <section class="screen launcher has-demo" data-step="launcher-palette" data-machine="minimal-retro-launcher">
     <h2>Palettes</h2>
     <p>AUTO follows the time of day. The one-time unlock adds five retro palettes, in light or dark.</p>
+    <div class="demo" data-demo="palette">
+      <div class="phone"><img class="still" src="/retr0bit/media/demo/palette-gb-light.webp" width="360" height="780" alt="The home screen in the GAME BOY palette, light" loading="lazy"></div>
+      <div class="pick" role="group" aria-label="Palette">
+        <button type="button" data-p="gb" aria-pressed="true">GAME BOY</button><button type="button" data-p="amber" aria-pressed="false">CRT AMBER</button><button type="button" data-p="c64" aria-pressed="false">C64 BLUE</button><button type="button" data-p="mono" aria-pressed="false">MONO GREY</button><button type="button" data-p="plasma" aria-pressed="false">PLASMA RED</button>
+      </div>
+      <button type="button" class="toggle" data-t aria-pressed="false">DARK</button>
+    </div>
   </section>
-  <section class="screen launcher" data-step="launcher-drawer" data-machine="minimal-retro-launcher">
+  <section class="screen launcher has-demo" data-step="launcher-drawer" data-machine="minimal-retro-launcher">
     <h2>Your apps in pixels</h2>
     <p>Every app is redrawn in pixels, in an A–Z drawer with a letter rail.</p>
+    <div class="demo" data-demo="drawer">
+      <div class="phone"><video class="clip on" muted playsinline preload="none" poster="/retr0bit/media/demo/home.webp" aria-hidden="true"></video></div>
+      <button type="button" class="act">OPEN DRAWER</button>
+    </div>
   </section>
-  <section class="screen launcher" data-step="launcher-limit" data-machine="minimal-retro-launcher">
+  <section class="screen launcher has-demo" data-step="launcher-limit" data-machine="minimal-retro-launcher">
     <h2>Screen-time limit</h2>
     <p>Set a daily limit. As you get close, the screen slowly turns grey and dim.</p>
+    <div class="demo" data-demo="limit">
+      <div class="phone"><div class="sprite" data-src="/retr0bit/media/demo/limit.webp" data-cols="6" data-rows="4" role="img" aria-label="The home screen at the chosen screen time"></div></div>
+      <label class="slide"><span>USED TODAY <output>Used 2h 0m of 4h</output></span><input type="range" min="0" max="23" value="0"></label>
+    </div>
   </section>
   <section class="screen launcher" data-step="launcher-play" data-machine="minimal-retro-launcher">
     <h2>Get it on Google Play</h2>

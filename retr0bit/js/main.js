@@ -7,6 +7,7 @@ import { startFromPath, pathForStep } from './route.js';
 import { createGate, bindInput } from './input.js';
 import { createMuteStore, createSound, bindMuteButton } from './sound.js';
 import { createScreenLayer } from './screen-layer.js';
+import { createLauncher } from './launcher.js';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
@@ -25,8 +26,6 @@ const startId = body.dataset.start && body.dataset.start !== 'street'
   ? body.dataset.start : startFromPath(location.pathname, MACHINES).stepId;
 const sections = new Map([...document.querySelectorAll('section.screen[data-step]')].map(s => [s.dataset.step, s]));
 const enter = $('#enter'), foot = $('.foot');
-// machine 2's screens plug in here (Task 13)
-const launcher = { prefetch() {}, enter() {}, leave() {}, start() {} };
 
 async function boot() {
   let arcade;
@@ -44,6 +43,8 @@ async function boot() {
   const walk = createWalk(steps, startId);
   const layer = createScreenLayer(sections, { quad: stop => arcade.screenQuad(stop), mode });
   arcade.onFrame(() => layer.update());
+  const launcher = createLauncher(sections, { sound, store, arcade, mode });
+  let onLauncher = false;
   let lock = true, entering = false, holdPause = false;
 
   const setPaused = p => {
@@ -76,6 +77,10 @@ async function boot() {
     document.querySelectorAll('.start').forEach(b => { b.hidden = !(el && el.contains(b) && !sound.unlocked()); });
     if (step.machine) arcade.setStartLit(step.stop, !!startButton(step) && !startButton(step).hidden);
     if (step.id === 'rpg-gate') launcher.prefetch();
+    const nowLauncher = step.machine === 'minimal-retro-launcher';
+    if (onLauncher && !nowLauncher) launcher.leave();
+    onLauncher = nowLauncher;
+    if (nowLauncher) launcher.enter(step.id);
     history.replaceState(history.state, '', pathForStep(step, MACHINES) + location.search + location.hash);
     const last = step === steps[steps.length - 1];
     body.classList.toggle('at-end', last);
@@ -122,14 +127,8 @@ async function boot() {
     walk.unlock();
     entering = false;
   });
-  document.querySelectorAll('.start').forEach(b => b.addEventListener('click', () => {
-    sound.unlock();
-    sound.hum(true);
-    sound.play('start');
-    b.hidden = true;
-    arcade.setStartLit(walk.current().stop, false);
-    launcher.start();
-  }));
+  // PRESS START: machine 2's promo starts with the sound (the prompt stays if the browser refuses)
+  $('#start-minimal-retro-launcher').addEventListener('click', () => launcher.start());
 
   bindInput(window, createGate(), onStep);
   addEventListener('pointermove', e => {
@@ -158,7 +157,7 @@ async function boot() {
   if (new URLSearchParams(location.search).get('debug') === '1') {
     rpgReady.then(rpg => { window.__r0b.rpg = rpg; }, () => {});
     window.__r0b = {
-      walk, arcade, sound, store,
+      walk, arcade, sound, store, launcher,
       state: () => ({ step: walk.current().id, doors: arcade.doors(), mode: mode(), muted: store.muted(),
         unlocked: sound.unlocked(), paused: arcade.paused() }),
     };
