@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import pages  # noqa: E402
+from PIL import Image  # noqa: E402
 
 
 def read(rel):
@@ -40,6 +41,35 @@ class Privacy(unittest.TestCase):
     def test_page_is_built_from_source(self):
         site = json.loads(read('data/site.json'))
         self.assertEqual(read(self.PATH), pages.retr0bit_privacy_page(site, read('data/retr0bit/privacy.md')))
+
+
+class Art(unittest.TestCase):
+    SIZES = {'facade': (192, 72), 'awning': (32, 8), 'carpet': (256, 256), 'wood': (128, 128), 'marquee-1': (96, 24),
+             'marquee-2': (96, 24), 'marquee-3': (96, 24), 'side-1': (20, 46), 'side-2': (20, 46), 'side-3': (20, 46),
+             'poster-launcher': (24, 32), 'poster-soon': (24, 32), 'poster-rpg': (24, 32), 'tape': (32, 4),
+             'storefront-flat': (576, 216)}
+
+    def img(self, name):
+        return Image.open(ROOT / 'retr0bit/assets/tex' / (name + '.png')).convert('RGBA')
+
+    def colours(self, name):
+        return {'#%02x%02x%02x' % p[:3] for p in self.img(name).getdata() if p[3] > 0}
+
+    def test_sizes(self):
+        for n, size in self.SIZES.items():
+            self.assertEqual(self.img(n).size, size, n)
+
+    def test_logo_colours(self):
+        self.assertIn('#ffb347', self.colours('logo-retr'))
+        self.assertIn('#ff3d8b', self.colours('logo-0'))
+        self.assertIn('#9b7bff', self.colours('logo-bit'))
+
+    def test_doorway_is_cut_out(self):
+        self.assertEqual(self.img('facade').getpixel((96, 70))[3], 0)
+
+    def test_launcher_colours(self):
+        self.assertIn('#ffe070', self.colours('marquee-2'))
+        self.assertTrue({'#ffa840', '#ffe070'} & self.colours('side-2'))
 
 
 if __name__ == '__main__':
