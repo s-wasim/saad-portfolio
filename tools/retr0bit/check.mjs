@@ -303,6 +303,11 @@ async function suiteRpg(origin) {
     await key(b, 'ArrowDown');
     await settled(b, 'rpg-gate');
     ok(await said('gate'), 'rpg: gate — the hero is there and the box says the screen\'s text');
+    ok(await b.evaluate('window.__r0b.sound.musicOn()'), 'rpg: machine 1 plays its tune');
+    await sleep(700);
+    await key(b, 'ArrowDown');
+    ok(await until(() => b.evaluate("!window.__r0b.sound.musicOn() && window.__r0b.arcade.moving()"), 4000), 'rpg: the tune stops as you leave machine 1');
+    await settled(b, 'launcher-video');
     ok(b.log.length === 0, 'rpg: no console errors', b.log.join(' | '));
   } finally { b.close(); }
 }

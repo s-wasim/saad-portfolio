@@ -79,6 +79,7 @@ async function boot() {
     document.querySelectorAll('.start').forEach(b => { b.hidden = !(el && el.contains(b) && !sound.unlocked()); });
     if (step.machine) arcade.setStartLit(step.stop, !!startButton(step) && !startButton(step).hidden);
     if (step.id === 'rpg-gate') launcher.prefetch();
+    sound.music(step.machine === 'retr0bit' && document.visibilityState !== 'hidden');   // machine 1's tune
     const nowLauncher = step.machine === 'minimal-retro-launcher';
     if (onLauncher && !nowLauncher) launcher.leave();
     onLauncher = nowLauncher;
@@ -92,6 +93,7 @@ async function boot() {
 
   async function arrive(from, to) {
     const travel = from.stop !== to.stop || arcade.at() !== to.stop;
+    if (from.machine === 'retr0bit' && to.machine !== 'retr0bit') sound.music(false);   // the tune ends as you walk away
     if (lit(from) && from.stop !== to.stop) {
       sound.play('power-down');
       arcade.setPower(from.stop, false);
@@ -100,7 +102,7 @@ async function boot() {
     if (travel) {
       layer.hide();
       setPaused(false);
-      if (from.stop === 'street' && arcade.doors() < 1) await arcade.setDoors(true);
+      if (from.stop === 'street' && arcade.doors() < 1) { sound.play('bell'); await arcade.setDoors(true); }
       await arcade.goTo(to.stop);
       if (to.stop === 'street') await arcade.setDoors(false);
       if (lit(to)) { arcade.setPower(to.stop, true); sound.play('crt-on'); }
@@ -122,6 +124,7 @@ async function boot() {
     entering = true;
     sound.unlock();
     sound.play('door');
+    sound.play('bell');
     sound.hum(true);
     body.classList.add('entered');
     await arcade.setDoors(true);
@@ -141,7 +144,9 @@ async function boot() {
     if (document.visibilityState === 'hidden') {
       arcade.pause();
       videos().forEach(v => v.pause());
+      sound.music(false);
     } else {
+      sound.music(walk.current().machine === 'retr0bit');
       if (!holdPause) arcade.resume();
       if (arcade.moving()) arcade.goTo(walk.current().stop, { instant: true });   // land, then settle
     }

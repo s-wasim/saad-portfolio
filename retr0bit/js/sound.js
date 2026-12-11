@@ -67,7 +67,65 @@ export function createSound({ store, AudioCtx = globalThis.AudioContext || globa
     blip: () => tone('square', 880, 880, 0.015, 0.12),
     select: () => tone('square', 660, 990, 0.06, 0.2),
     start: () => [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.04, 0.2, i * 0.045)),
+    bell: () => { tone('sine', 1318, 1318, 0.9, 0.22); tone('sine', 988, 988, 1.1, 0.2, 0.16); },
   };
+
+  // ---- machine 1's loop: an original 8-bar tune (lead, bass, a soft tick), 132 bpm, eighth notes.
+  // '-' holds the note before, '.' rests. Scheduled a little ahead on the audio clock.
+  const SONG = {
+    lead: 'E5 . G5 . A5 - G5 E5 | D5 . E5 - C5 - . . | E5 . G5 . A5 - C6 A5 | G5 - - - . . . . | '
+        + 'A5 . G5 E5 D5 . E5 G5 | E5 - D5 C5 D5 - . . | C5 . D5 E5 G5 . E5 D5 | C5 - - - . . . .',
+    bass: 'A2 . A3 . A2 . A3 . | C3 . C4 . C3 . C4 . | A2 . A3 . A2 . A3 . | G2 . G3 . G2 . G3 . | '
+        + 'F2 . F3 . F2 . F3 . | C3 . C4 . C3 . C4 . | F2 . F3 . G2 . G3 . | C3 . C4 . C3 - - .',
+  };
+  const STEP = 60 / 132 / 2;
+  const hz = n => {
+    const m = /^([A-G])(#?)(\d)$/.exec(n);
+    return 440 * 2 ** (({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) + 12 * (+m[3] + 1) - 69) / 12);
+  };
+  /** 'E5 - . G5' -> [{at: 0, len: 2, f}, {at: 3, len: 1, f}] in steps */
+  const parse = text => {
+    const out = [];
+    text.split(/\s+/).filter(t => t && t !== '|').forEach((t, i) => {
+      if (t === '-') { if (out.length) out[out.length - 1].len++; }
+      else if (t !== '.') out.push({ at: i, len: 1, f: hz(t) });
+    });
+    return out;
+  };
+  const TRACKS = [
+    { notes: parse(SONG.lead), type: 'square', peak: 0.05, cut: 0.85 },
+    { notes: parse(SONG.bass), type: 'triangle', peak: 0.11, cut: 0.9 },
+  ];
+  const LOOP = 64;
+  let song = null;
+  function schedule() {
+    while (song.next < ctx.currentTime + 0.2) {
+      const step = song.step % LOOP, at = song.next;
+      for (const tr of TRACKS)
+        for (const n of tr.notes) if (n.at === step) {
+          const o = ctx.createOscillator(), g = ctx.createGain(), dur = n.len * STEP * tr.cut;
+          o.type = tr.type;
+          o.frequency.setValueAtTime(n.f, at);
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(tr.peak, at + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+          o.connect(g).connect(song.gain);
+          o.start(at);
+          o.stop(at + dur + 0.02);
+        }
+      if (step % 2 === 1) {                     // the tick, on the off-beat
+        const s = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        f.type = 'highpass'; f.frequency.setValueAtTime(6000, at);
+        g.gain.setValueAtTime(0.025, at);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.04);
+        s.connect(f).connect(g).connect(song.gain);
+        s.start(at);
+        s.stop(at + 0.05);
+      }
+      song.step++;
+      song.next += STEP;
+    }
+  }
 
   return {
     async unlock() {
@@ -81,6 +139,26 @@ export function createSound({ store, AudioCtx = globalThis.AudioContext || globa
       if (ctx.resume) await ctx.resume();
     },
     unlocked: () => !!ctx,
+    musicOn: () => !!song,
+    /** Machine 1's tune, looped while on. Follows the mute through the master volume; nothing
+     *  before unlock(). */
+    music(on) {
+      if (!ctx || !!song === on) return;
+      if (on) {
+        const gain = ctx.createGain();
+        gain.gain.value = 0.55;
+        gain.connect(master);
+        song = { gain, step: 0, next: ctx.currentTime + 0.08, timer: null };
+        schedule();
+        song.timer = setInterval(schedule, 40);
+      } else {
+        clearInterval(song.timer);
+        const g = song.gain;
+        g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05);
+        setTimeout(() => g.disconnect(), 400);
+        song = null;
+      }
+    },
     play(name) {
       if (!SOUNDS[name]) throw new Error('no sound ' + name);
       if (ctx) SOUNDS[name]();

@@ -73,7 +73,34 @@ test('starts muted when the visitor muted last time', async () => {
 test('every named sound plays', async () => {
   const snd = createSound({ store: createMuteStore(memStore()), AudioCtx: FakeCtx });
   await snd.unlock();
-  for (const n of ['door', 'crt-on', 'power-down', 'step', 'blip', 'select', 'start']) snd.play(n);
+  for (const n of ['door', 'crt-on', 'power-down', 'step', 'blip', 'select', 'start', 'bell']) snd.play(n);
   assert.throws(() => snd.play('nope'));
   snd.hum(true); snd.hum(false);
+});
+
+test('music makes nothing before unlock', () => {
+  FakeCtx.instances = [];
+  const snd = createSound({ store: createMuteStore(memStore()), AudioCtx: FakeCtx });
+  snd.music(true);
+  snd.music(false);
+  assert.equal(FakeCtx.instances.length, 0);
+});
+
+test('music schedules notes on the audio clock, follows the mute, and stops', async () => {
+  const store = createMuteStore(memStore());
+  const snd = createSound({ store, AudioCtx: FakeCtx });
+  await snd.unlock();
+  const ctx = FakeCtx.instances.at(-1), before = ctx.oscillators;
+  snd.music(true);
+  assert.equal(snd.musicOn(), true);
+  assert.ok(ctx.oscillators > before, 'the first notes are scheduled at once');
+  store.set(true);
+  assert.equal(ctx.master.gain.value, 0, 'muted: the master is 0, the music with it');
+  snd.music(true);                       // already on: nothing doubles up
+  snd.music(false);
+  assert.equal(snd.musicOn(), false);
+  const after = ctx.oscillators;
+  ctx.currentTime += 5;                  // the clock moves on; nothing more is scheduled
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(ctx.oscillators, after);
 });
