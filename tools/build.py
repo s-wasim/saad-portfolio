@@ -96,6 +96,9 @@ def generate(site, text):
     if 'retr0bit' in site:
         out['retr0bit/minimal-retro-launcher/privacy/index.html'] = pages.retr0bit_privacy_page(
             site, read(ROOT / 'data' / 'retr0bit' / 'privacy.md'))
+        arcade = read(ROOT / 'retr0bit' / 'index.html')
+        for app in site['retr0bit']['apps']:
+            out['retr0bit/%s/index.html' % app['slug']] = pages.retr0bit_app_page(arcade, app)
     return out
 
 

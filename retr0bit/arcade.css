@@ -1,0 +1,107 @@
+/* /retr0bit — the arcade.
+   With no body class (JS off) this is a plain, readable stacked page. main.js adds
+   .is-3d (the walk), .is-flat (phones: machine screens full-screen) or .is-fallback
+   (no WebGL / the 3D failed to load: the stacked page again, with sound control). */
+@font-face { font-family: Silk; font-weight: 400; font-display: swap; src: url(/cv/assets/fonts/silkscreen-400-latin.woff2) format("woff2"); }
+@font-face { font-family: Silk; font-weight: 700; font-display: swap; src: url(/cv/assets/fonts/silkscreen-700-latin.woff2) format("woff2"); }
+
+:root {
+  color-scheme: dark;
+  --night: #141032; --deep: #24164a; --plum: #3a1b5c; --violet: #5a1e7a;
+  --rose: #c8407a; --pink: #e05a7a; --orange: #ffa840; --yellow: #ffe070; --cream: #fff6e0;
+  --retr: #ffb347; --zero: #ff3d8b; --bit: #9b7bff;
+  --pixel: Silk, ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html { background: #0a0716; }
+body.r0b { margin: 0; color: var(--cream); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--orange); }
+:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+h1, h2, button, .play { font-family: var(--pixel); font-weight: 700; letter-spacing: .03em; }
+.r0b [hidden] { display: none !important; }
+
+/* ---- the stacked page (JS off, or the 3D fallback) ---- */
+.front { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 0; text-align: center; }
+.storefront { width: 100%; height: auto; image-rendering: pixelated; display: block; border-radius: 4px; }
+.logo { font-size: clamp(2rem, 7vw, 3.2rem); margin: 1.25rem 0 0; line-height: 1; }
+.logo .retr { color: var(--retr); } .logo .bit { color: var(--bit); }
+.logo .zero { color: var(--zero); text-shadow: 0 0 .35em rgba(255, 61, 139, .55); }
+.lede { margin: .5rem 0 0; color: #d9cdee; }
+#content { max-width: 46rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+.screen { background: var(--night); border: 2px solid var(--plum); border-radius: 6px; padding: 1.25rem 1.25rem 1.4rem; }
+.screen h2 { margin: 0 0 .5rem; font-size: 1.15rem; color: var(--yellow); }
+.screen p { margin: 0 0 .75rem; }
+.screen.rpg h2 { color: var(--retr); }
+.screen.soon { background: #16202a; border-color: #4a4a50; }
+.screen.soon h2 { color: #f2c230; }
+video { display: block; width: 100%; height: auto; background: #000; border-radius: 4px; }
+.play { display: inline-block; margin: .25rem 0 1rem; padding: .8rem 1.2rem; border-radius: 6px; text-decoration: none;
+  background: var(--yellow); color: var(--night); box-shadow: 0 4px 0 #b0861a; }
+.play:hover { background: #fff0a0; }
+.qr { display: block; width: 160px; height: 160px; image-rendering: pixelated; margin: 0 0 .75rem; }
+.small { font-size: .85rem; color: #c9bfe0; }
+.foot { max-width: 46rem; margin: 1rem auto 3rem; padding: 0 1rem; font-size: .85rem; color: #c9bfe0; text-align: center; }
+#arcade, #enter, #mute, .start { display: none; }
+.is-fallback #mute { display: inline-flex; }
+
+/* ---- the mute button (3D and fallback): always on top, always findable ---- */
+#mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 50;
+  min-width: 44px; min-height: 44px; align-items: center; gap: .5rem; padding: .55rem .8rem;
+  font-size: .85rem; color: var(--cream); background: rgba(20, 16, 50, .88); border: 2px solid var(--orange);
+  border-radius: 6px; cursor: pointer; }
+#mute:hover { background: var(--deep); }
+#mute .cross { display: none; }
+#mute[aria-pressed="true"] { border-color: #8a80a8; color: #d0c8e4; }
+#mute[aria-pressed="true"] .waves { display: none; }
+#mute[aria-pressed="true"] .cross { display: inline; }
+
+/* ---- the walk ---- */
+html:has(.is-3d) { overflow: hidden; height: 100%; }
+.is-3d { overflow: hidden; height: 100%; overscroll-behavior: none; touch-action: none; }
+.is-3d #arcade { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+.is-3d #mute { display: inline-flex; }
+.is-3d .front { position: fixed; inset: auto 0 max(6vh, env(safe-area-inset-bottom)) 0; max-width: none; padding: 0; pointer-events: none; }
+.is-3d .front > :not(#enter) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.is-3d #enter { display: inline-block; pointer-events: auto; font-size: clamp(1rem, 2.6vw, 1.4rem); padding: .8rem 1.4rem;
+  color: var(--yellow); background: rgba(20, 16, 50, .82); border: 2px solid var(--zero); border-radius: 6px; cursor: pointer;
+  animation: blink 1.6s steps(2, jump-none) infinite; }
+.is-3d #enter.nudge { animation: nudge .45s ease 1; }
+@keyframes blink { 50% { opacity: .55; } }
+@keyframes nudge { 25% { transform: translateY(-8px); } 60% { transform: translateY(3px); } }
+.is-3d .foot { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: .4rem 1rem; max-width: none; font-size: .75rem;
+  color: #a99cc8; opacity: 0; transition: opacity .4s; pointer-events: none; }
+.is-3d.at-end .foot { opacity: 1; pointer-events: auto; }
+.is-3d #content { position: fixed; inset: 0; max-width: none; padding: 0; display: block; pointer-events: none; }
+
+/* a machine screen, laid over the 3D screen: 800 x 600, mapped onto it with matrix3d */
+.is-3d:not(.is-flat) .screen { position: absolute; left: 0; top: 0; width: 800px; height: 600px; transform-origin: 0 0;
+  padding: 44px 52px; overflow: hidden; pointer-events: auto; border: 0; border-radius: 0;
+  background: radial-gradient(ellipse at 50% 45%, #1c1446 0%, #0c0822 78%); font-size: 26px; line-height: 1.45; }
+.is-3d .screen h2 { font-size: 34px; margin-bottom: 18px; }
+.is-3d .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 2px, transparent 2px 4px); }
+.is-3d .screen.soon { background: #101418; }
+.is-3d .start { display: inline-block; position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); z-index: 2;
+  font-size: 34px; padding: 18px 30px; color: var(--yellow); background: rgba(12, 8, 34, .9); border: 3px solid var(--zero);
+  border-radius: 8px; cursor: pointer; animation: blink 1.2s steps(2, jump-none) infinite; }
+
+/* CRT power-on: a bright line opens into the picture */
+.screen.crt-on { animation: crt .7s ease-out both; }
+@keyframes crt {
+  0% { clip-path: inset(49.5% 0 49.5% 0); filter: brightness(3); }
+  35% { clip-path: inset(0 0 0 0); filter: brightness(1.8) contrast(1.4); }
+  100% { clip-path: inset(0 0 0 0); filter: none; }
+}
+
+/* ---- phones: the machine's screen goes flat and full-screen ---- */
+.is-flat .screen { position: fixed; inset: 0; width: auto; height: auto; transform: none !important; pointer-events: auto;
+  border: 0; border-radius: 0; overflow-y: auto; padding: calc(72px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+  background: #0c0822; font-size: 18px; }
+.is-flat .screen h2 { font-size: 22px; }
+.is-flat .start { font-size: 22px; padding: 14px 22px; top: 50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .is-3d #enter, .is-3d .start { animation: none; }
+  .screen.crt-on { animation: fade .2s ease-out both; }
+  @keyframes fade { from { opacity: 0; } }
+}

@@ -528,3 +528,16 @@ footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #3a1b5c;font-size:.
 </body>
 </html>
 ''' % {'canonical': url(site, path), 'body': md_to_html(md), 'name': esc(r['name']), 'email': esc(r['email'])}
+
+
+def retr0bit_app_page(html, app):
+    """/retr0bit/<slug>/: the arcade page itself, opening on that app's machine, with the app's own head."""
+    subs = [(r'<title>[^<]*</title>', '<title>%s</title>' % esc(app['title'])),
+            (r'<meta name="description" content="[^"]*">', '<meta name="description" content="%s.">' % esc(app['description'])),
+            (r'<link rel="canonical" href="[^"]*">',
+             '<link rel="canonical" href="https://saad-dev.com/retr0bit/%s/">' % esc(app['slug'])),
+            (r'data-start="street"', 'data-start="launcher-video"')]
+    for pattern, new in subs:
+        html, n = _re.subn(pattern, lambda m: new, html, count=1)
+        assert n == 1, 'retr0bit/index.html has no %s' % pattern
+    return html

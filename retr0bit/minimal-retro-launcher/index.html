@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--@seo-->
+<title>Minimal Retro Launcher | Retr0Bit</title>
+<meta name="description" content="A pixel-art home screen with a live weather sky and a gentle screen-time limit.">
+<link rel="canonical" href="https://saad-dev.com/retr0bit/minimal-retro-launcher/">
+<meta name="robots" content="noindex">
+<!--/@seo-->
+<meta name="theme-color" content="#141032">
+<link rel="icon" href="/retr0bit/assets/tex/logo-0.png" type="image/png">
+<link rel="preload" href="/cv/assets/fonts/silkscreen-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/retr0bit/arcade.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"}}</script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+<script type="module" src="/retr0bit/js/main.js"></script>
+</head>
+<body class="r0b" data-start="launcher-video">
+<canvas id="arcade" aria-hidden="true"></canvas>
+
+<button id="mute" type="button" aria-pressed="false" title="Sound on or off (M)"><svg class="spk" viewBox="0 0 10 8" width="20" height="16" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 3h2v2H0zM2 2h1v4H2zM3 1h1v6H3zM4 0h1v8H4z" fill="currentColor"/><path class="waves" d="M6 3h1v2H6zM7 1h1v1H7zM8 2h1v4H8zM7 6h1v1H7z" fill="currentColor"/><path class="cross" d="M6 2h1v1H6zM7 3h1v2H7zM6 5h1v1H6zM8 2h1v1H8zM8 5h1v1H8z" fill="currentColor"/></svg>SOUND ON</button>
+
+<header class="front">
+  <img class="storefront" src="/retr0bit/assets/tex/storefront-flat.png" width="576" height="216"
+       alt="The Retr0Bit arcade at night: a pixel-art shopfront with the Retr0Bit sign, a sunset in one window and a question mark in the other">
+  <h1 class="logo"><span class="retr">RETR</span><span class="zero">0</span><span class="bit">BIT</span></h1>
+  <p class="lede">Small, retro-styled Android apps by Saad Waseem.</p>
+  <button id="enter" type="button">CLICK TO ENTER</button>
+</header>
+
+<main id="content">
+  <section class="screen rpg" data-step="rpg-home" data-machine="retr0bit">
+    <h2>Home</h2>
+    <p>Hi, I'm Saad Waseem. I make small, retro-styled Android apps under the name Retr0Bit.</p>
+  </section>
+  <section class="screen rpg" data-step="rpg-workshop" data-machine="retr0bit">
+    <h2>Workshop</h2>
+    <p>Every Retr0Bit app is drawn in pixels and kept small. Minimal Retro Launcher is under 400 KB to download, with no ads and no account to make.</p>
+  </section>
+  <section class="screen rpg" data-step="rpg-hall" data-machine="retr0bit">
+    <h2>Arcade Hall</h2>
+    <p>First in the hall: Minimal Retro Launcher, a pixel-art home screen with a live weather sky. A new retro game is on its way.</p>
+  </section>
+  <section class="screen rpg" data-step="rpg-gate" data-machine="retr0bit">
+    <h2>Town Gate</h2>
+    <p>That's the town. The next machine has the launcher itself. Scroll on.</p>
+  </section>
+
+  <section class="screen launcher" data-step="launcher-video" data-machine="minimal-retro-launcher">
+    <h2>Minimal Retro Launcher</h2>
+    <p>A pixel-art home screen with a live weather sky and a gentle screen-time limit.</p>
+    <video id="promo" playsinline preload="none" controls poster="/retr0bit/media/promo-16x9.webp">
+      <source src="/retr0bit/media/promo-16x9.mp4" type="video/mp4">
+    </video>
+    <button class="start" id="start-minimal-retro-launcher" type="button" hidden>PRESS START</button>
+  </section>
+  <section class="screen launcher" data-step="launcher-weather" data-machine="minimal-retro-launcher">
+    <h2>Weather</h2>
+    <p>Live pixel weather: clouds, rain, snow and thunderstorms, from the weather where you are.</p>
+  </section>
+  <section class="screen launcher" data-step="launcher-time" data-machine="minimal-retro-launcher">
+    <h2>Day to night</h2>
+    <p>The sun and moon move with the real time where you are, and the moon shows tonight's phase.</p>
+  </section>
+  <section class="screen launcher" data-step="launcher-palette" data-machine="minimal-retro-launcher">
+    <h2>Palettes</h2>
+    <p>AUTO follows the time of day. The one-time unlock adds five retro palettes, in light or dark.</p>
+  </section>
+  <section class="screen launcher" data-step="launcher-drawer" data-machine="minimal-retro-launcher">
+    <h2>Your apps in pixels</h2>
+    <p>Every app is redrawn in pixels, in an A–Z drawer with a letter rail.</p>
+  </section>
+  <section class="screen launcher" data-step="launcher-limit" data-machine="minimal-retro-launcher">
+    <h2>Screen-time limit</h2>
+    <p>Set a daily limit. As you get close, the screen slowly turns grey and dim.</p>
+  </section>
+  <section class="screen launcher" data-step="launcher-play" data-machine="minimal-retro-launcher">
+    <h2>Get it on Google Play</h2>
+    <p>Minimal Retro Launcher. Free on Google Play.</p>
+    <a class="play" href="https://play.google.com/store/apps/details?id=com.swasim.minretrolauncher">Get it on Google Play</a>
+    <img class="qr" src="/retr0bit/media/play-qr.svg" width="160" height="160" alt="QR code: Minimal Retro Launcher on Google Play">
+    <p class="small"><a href="/retr0bit/minimal-retro-launcher/privacy/">Privacy policy</a> · <a href="mailto:s.w150700@hotmail.com">s.w150700@hotmail.com</a></p>
+  </section>
+
+  <section class="screen soon" data-step="soon-note" data-machine="coming-soon">
+    <h2>Coming soon</h2>
+    <p class="note">A new Retr0Bit game is on its way.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Retr0Bit</span> · <a href="mailto:s.w150700@hotmail.com">s.w150700@hotmail.com</a> ·
+  <a href="/retr0bit/minimal-retro-launcher/privacy/">Privacy policy</a>
+</footer>
+</body>
+</html>

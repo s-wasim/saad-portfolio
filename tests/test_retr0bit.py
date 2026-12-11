@@ -1,6 +1,7 @@
 """Checks on /retr0bit: the Retr0Bit developer arcade and its privacy page.
 Run from the repo root:  python3 -m unittest tests.test_retr0bit"""
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -9,6 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import pages  # noqa: E402
 from PIL import Image  # noqa: E402
+
+
+ARCADE = ['retr0bit/index.html', 'retr0bit/minimal-retro-launcher/index.html']
 
 
 def read(rel):
@@ -70,6 +74,47 @@ class Art(unittest.TestCase):
     def test_launcher_colours(self):
         self.assertIn('#ffe070', self.colours('marquee-2'))
         self.assertTrue({'#ffa840', '#ffe070'} & self.colours('side-2'))
+
+
+class Pages(unittest.TestCase):
+    STEPS = ['rpg-home', 'rpg-workshop', 'rpg-hall', 'rpg-gate', 'launcher-video', 'launcher-weather', 'launcher-time',
+             'launcher-palette', 'launcher-drawer', 'launcher-limit', 'launcher-play', 'soon-note']
+
+    def test_steps_present_in_order(self):
+        for p in ARCADE:
+            self.assertEqual(re.findall(r'data-step="([\w-]+)"', read(p)), self.STEPS, p)
+
+    def test_noindex_until_launch(self):
+        for p in ARCADE + ['retrobit/index.html']:
+            self.assertIn('<meta name="robots" content="noindex">', read(p), p)
+
+    def test_start_and_canonical(self):
+        app = read('retr0bit/minimal-retro-launcher/index.html')
+        self.assertIn('data-start="launcher-video"', app)
+        self.assertIn('<link rel="canonical" href="https://saad-dev.com/retr0bit/minimal-retro-launcher/">', app)
+        self.assertIn('data-start="street"', read('retr0bit/index.html'))
+
+    def test_links(self):
+        for p in ARCADE:
+            h = read(p)
+            self.assertIn('href="https://play.google.com/store/apps/details?id=com.swasim.minretrolauncher"', h)
+            self.assertIn('mailto:s.w150700@hotmail.com', h)
+            self.assertIn('href="/retr0bit/minimal-retro-launcher/privacy/"', h)
+            self.assertNotRegex(h, r'<a [^>]*href="/(cv|services)')
+            self.assertRegex(h, r'(?s)<button id="mute"[^>]*>.*?SOUND ON</button>')
+
+    def test_forward(self):
+        self.assertIn('url=/retr0bit/', read('retrobit/index.html'))
+
+    def test_app_page_is_generated(self):
+        site = json.loads(read('data/site.json'))
+        self.assertEqual(read(ARCADE[1]), pages.retr0bit_app_page(read(ARCADE[0]), site['retr0bit']['apps'][0]))
+
+    def test_no_app_code_shipped(self):
+        bad = re.compile(r'SkyRenderer|SolarClock|Paywall|Lockdown|UsageMath|PixelGlyphs|mrl-core|window\.MRL')
+        for f in (ROOT / 'retr0bit').rglob('*'):
+            if f.suffix in {'.html', '.js', '.css', '.json', '.svg'}:
+                self.assertIsNone(bad.search(f.read_text('utf-8')), f)
 
 
 if __name__ == '__main__':
