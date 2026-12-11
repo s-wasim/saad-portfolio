@@ -6,3 +6,8 @@ __pycache__/
 /.bundle/
 # review screenshots, not part of the site
 /docs/*.jpg
+
+# retr0bit build scratch (tools/retr0bit)
+/tools/retr0bit/.venv/
+/tools/retr0bit/build/
+/tools/retr0bit/shots/
