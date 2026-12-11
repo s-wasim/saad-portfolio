@@ -76,6 +76,17 @@ const SPRITE = { H: [0, 16, 48, 48], W: [48, 16, 48, 48], A: [96, 16, 64, 48], G
 const DIR = { down: 0, left: 1, right: 2, up: 3 };
 const TILES_PER_S = 8, CHARS_PER_S = 45, PAGE_PAUSE_MS = 1400;
 
+/** Where the hero is `t` tiles into `path`. rAF can stamp a frame a moment before the walk began,
+ *  so t below 0 stands at the start. */
+export function walkPose(path, t) {
+  t = Math.max(0, t);
+  const i = Math.min(path.length - 1, Math.floor(t));
+  const a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = Math.min(1, t - i);
+  const dir = b[0] > a[0] ? 'right' : b[0] < a[0] ? 'left' : b[1] > a[1] ? 'down' : b[1] < a[1] ? 'up' : null;
+  return { pos: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], tile: [...a], dir,
+    frame: [1, 0, 2, 0][Math.floor(t * 2) % 4], done: i >= path.length - 1 };
+}
+
 export function createRpg(canvas, { town = TOWN, art, dialog, sound, reducedMotion = false }) {
   canvas.width = VIEW_W;
   canvas.height = VIEW_H;
@@ -124,15 +135,12 @@ export function createRpg(canvas, { town = TOWN, art, dialog, sound, reducedMoti
       walkStart = performance.now();
       let stepped = 0;
       const tick = now => {
-        const t = (now - walkStart) / 1000 * TILES_PER_S;
-        const i = Math.min(path.length - 1, Math.floor(t));
-        const a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = Math.min(1, t - i);
-        pos = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-        tile = [...a];
-        if (b[0] !== a[0] || b[1] !== a[1]) dir = b[0] > a[0] ? 'right' : b[0] < a[0] ? 'left' : b[1] > a[1] ? 'down' : 'up';
-        frame = [1, 0, 2, 0][Math.floor(t * 2) % 4];
+        const t = Math.max(0, (now - walkStart) / 1000 * TILES_PER_S);
+        const p = walkPose(path, t);
+        pos = p.pos; tile = p.tile; frame = p.frame;
+        if (p.dir) dir = p.dir;
         if (Math.floor(t / 2) > stepped) { stepped = Math.floor(t / 2); sound?.play('step'); }
-        if (i >= path.length - 1) {
+        if (p.done) {
           tile = [...path.at(-1)]; pos = [...tile]; frame = 0; dir = 'up'; draw(); raf = 0; resolve();
           return;
         }
@@ -170,7 +178,7 @@ export function createRpg(canvas, { town = TOWN, art, dialog, sound, reducedMoti
         if (token !== sayToken) return resolve();
         if (wait) { if (now < wait) return void requestAnimationFrame(tick); wait = 0; p++; n = 0; }
         const page = pages[p];
-        n = Math.min(page.length, n + (now - last) / 1000 * CHARS_PER_S);
+        n = Math.min(page.length, n + Math.max(0, now - last) / 1000 * CHARS_PER_S);
         last = now;
         const shown = page.slice(0, Math.floor(n));
         if (shown.length !== typed.textContent.length) {
