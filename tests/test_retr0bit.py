@@ -48,7 +48,7 @@ class Privacy(unittest.TestCase):
 
 
 class Art(unittest.TestCase):
-    SIZES = {'facade': (192, 72), 'awning': (32, 8), 'carpet': (256, 256), 'wood': (128, 128), 'marquee-1': (96, 24),
+    SIZES = {'facade': (192, 72), 'facade-glow': (192, 72), 'paving': (16, 16), 'awning': (32, 8), 'carpet': (256, 256), 'wood': (128, 128), 'marquee-1': (96, 24),
              'marquee-2': (96, 24), 'marquee-3': (96, 24), 'side-1': (20, 46), 'side-2': (20, 46), 'side-3': (20, 46),
              'poster-launcher': (24, 32), 'poster-soon': (24, 32), 'poster-rpg': (24, 32), 'tape': (32, 4),
              'storefront-flat': (576, 216)}

@@ -279,6 +279,26 @@ def facade():
     return im
 
 
+def facade_glow(fac):
+    """What lights itself on the shopfront at night: the two windows, the sign board's edges
+    and the cornice dots. Black elsewhere (an emissive map)."""
+    w, h = fac.size
+    im, g = canvas(w, h, '#000000')
+    y = h - 40
+    for x in (w // 2 - 22 - 52, w // 2 + 30):
+        im.paste(fac.crop((x, y, x + 44, y + 26)), (x, y))
+    rect(g, 36, 6, w - 72, 1, '#2fe6d0'); rect(g, 36, 27, w - 72, 1, '#2fe6d0')
+    for x in range(2, w, 6):
+        rect(g, x, 3, 2, 1, '#ffb347')
+    return im
+
+
+def paving():
+    im, g = canvas(16, 16, '#34303f')
+    rect(g, 0, 0, 16, 1, '#26232f'); rect(g, 0, 0, 1, 16, '#26232f')
+    return im
+
+
 def awning():
     im, g = canvas(32, 8)
     for x in range(0, 32, 4):
@@ -330,7 +350,7 @@ def main():
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     fac, awn, logos = facade(), awning(), logo_parts()
-    tex = {'facade': fac, 'awning': awn, 'carpet': carpet(), 'wood': wood(),
+    tex = {'facade': fac, 'facade-glow': facade_glow(fac), 'paving': paving(), 'awning': awn, 'carpet': carpet(), 'wood': wood(),
            'marquee-1': marquee_1(), 'marquee-2': marquee_2(), 'marquee-3': marquee_3(),
            'side-1': side_1(), 'side-2': side_2(Path(args.launcher_repo) / 'store' / 'icon-512.png'), 'side-3': side_3(),
            'poster-launcher': poster_launcher(), 'poster-soon': poster_soon(), 'poster-rpg': poster_rpg(),
