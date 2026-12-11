@@ -331,6 +331,7 @@ export async function createArcade(canvas, { base = '/retr0bit/assets/', phone =
     },
     doors: () => doorT,
     setPower, setStartLit, screenQuad,
+    isOn: stop => !!powered[stop],
     look(nx, ny) { if (!phone && !reducedMotion) { sway.tx = nx; sway.ty = ny; } },
     pause() { paused = true; },
     resume() { paused = false; },

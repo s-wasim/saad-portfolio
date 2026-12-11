@@ -53,6 +53,8 @@ async function boot() {
   };
   const nudge = () => { enter.classList.remove('nudge'); void enter.offsetWidth; enter.classList.add('nudge'); };
   const startButton = step => sections.get(step.id)?.querySelector('.start') || null;
+  // a machine with something on its screen; machine 3 ('dark') stays off behind its note
+  const lit = step => !!step.machine && MACHINES.find(m => m.id === step.machine).kind !== 'dark';
 
   // machine 1's town: one canvas and dialogue box, moved into whichever rpg screen is showing
   const stage = document.createElement('div');
@@ -70,7 +72,7 @@ async function boot() {
     if (el) {
       if (step.machine === 'retr0bit') el.append(stage);
       layer.show(step.id, step.stop);
-      el.classList.remove('crt-on'); void el.offsetWidth; el.classList.add('crt-on');
+      if (lit(step)) { el.classList.remove('crt-on'); void el.offsetWidth; el.classList.add('crt-on'); }
       if (step.machine === 'retr0bit') rpgReady.then(rpg => rpg.show(step.screen, { instant: travelled }), () => {});
     } else layer.hide();
     // PRESS START: only on an app's machine, and only until sound has been allowed by a click
@@ -90,7 +92,7 @@ async function boot() {
 
   async function arrive(from, to) {
     const travel = from.stop !== to.stop || arcade.at() !== to.stop;
-    if (from.machine && from.stop !== to.stop) {
+    if (lit(from) && from.stop !== to.stop) {
       sound.play('power-down');
       arcade.setPower(from.stop, false);
       arcade.setStartLit(from.stop, false);
@@ -101,7 +103,7 @@ async function boot() {
       if (from.stop === 'street' && arcade.doors() < 1) await arcade.setDoors(true);
       await arcade.goTo(to.stop);
       if (to.stop === 'street') await arcade.setDoors(false);
-      if (to.machine) { arcade.setPower(to.stop, true); sound.play('crt-on'); }
+      if (lit(to)) { arcade.setPower(to.stop, true); sound.play('crt-on'); }
     } else if (to.machine) sound.play('step');
     show(to, { travelled: travel });
     walk.settle();
@@ -170,8 +172,7 @@ async function boot() {
     await arcade.setDoors(true, { instant: true });
     await arcade.goTo('inside', { instant: true });
     await arcade.goTo(first.stop, { duration: 1.5 });
-    arcade.setPower(first.stop, true);
-    sound.play('crt-on');
+    if (lit(first)) { arcade.setPower(first.stop, true); sound.play('crt-on'); }
   }
   show(first);
   lock = false;

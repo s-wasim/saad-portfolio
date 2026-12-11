@@ -167,3 +167,21 @@ html:has(.is-3d) { overflow: hidden; height: 100%; }
 .is-flat .demo > button { display: block; margin: 0 auto; }
 .is-flat [data-step="launcher-play"] .qr { display: none; }
 .is-flat .screen.launcher video#promo { width: auto; max-width: 100%; max-height: 62vh; margin: 0 auto; }
+
+/* ---- machine 3: its screen stays off; a paper note is taped over it ---- */
+.is-3d .screen.soon { background: none; display: grid; place-items: center; }
+.is-3d .screen.soon::after { display: none; }
+.is-3d .screen.soon .paper { position: relative; width: 480px; padding: 48px 42px 40px; transform: rotate(-3deg);
+  color: #2a2238; background: #f3ead4; border-radius: 3px;
+  background-image: repeating-linear-gradient(transparent 0 37px, rgba(90, 120, 180, .28) 37px 39px);
+  background-position: 0 30px;
+  box-shadow: 0 16px 30px rgba(0, 0, 0, .6), inset 0 0 46px rgba(150, 118, 64, .2); }
+.is-3d .screen.soon .paper::before { content: ""; position: absolute; left: 50%; top: -18px; width: 160px; height: 36px;
+  transform: translateX(-50%) rotate(2.5deg); background: rgba(236, 214, 140, .8);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.is-3d .screen.soon .paper h2 { margin: 0 0 14px; font-size: 40px; color: #c8407a; }
+.is-3d .screen.soon .paper .note { margin: 0; font: 400 26px/1.5 var(--pixel); color: #2a2238; }
+.is-flat .screen.soon { background: #101418; }
+.is-flat .screen.soon .paper { width: min(84vw, 360px); padding: 34px 26px 28px; }
+.is-flat .screen.soon .paper h2 { font-size: 28px; }
+.is-flat .screen.soon .paper .note { font-size: 18px; }

@@ -183,3 +183,26 @@ class Media(unittest.TestCase):
         svg = (self.M / 'play-qr.svg').read_text()
         self.assertIn('<svg', svg)
         self.assertLessEqual(len(svg.encode()), 20_000)
+
+
+class Budget(unittest.TestCase):
+    """The street's first load (everything before CLICK TO ENTER), three.js from the CDN aside."""
+
+    LIMIT = 1_500_000
+
+    def files(self):
+        r = ROOT / 'retr0bit'
+        tex = r / 'assets' / 'tex'
+        # every texture the street loads: the brief's list, plus facade-glow and paving, which it also uses
+        street_tex = [tex / (n + '.png') for n in ('facade', 'facade-glow', 'paving', 'awning', 'storefront-flat')]
+        return ([r / 'index.html', r / 'arcade.css', r / 'assets' / 'arcade-street.glb', r / 'assets' / 'lm' / 'street.webp']
+                + sorted((r / 'js').glob('*.js')) + street_tex + sorted(tex.glob('logo-*.png'))
+                + [ROOT / 'cv' / 'assets' / 'fonts' / ('silkscreen-%d-latin.woff2' % w) for w in (400, 700)])
+
+    def test_street_first_load(self):
+        files = self.files()
+        for f in files:
+            self.assertTrue(f.is_file(), f)
+        total = sum(f.stat().st_size for f in files)
+        print('\n  street first load: %d bytes in %d files' % (total, len(files)), file=sys.stderr)
+        self.assertLessEqual(total, self.LIMIT)
