@@ -1,0 +1,312 @@
+// Browser checks for /retr0bit, in headless Chrome (SwiftShader WebGL).
+//   node tools/retr0bit/check.mjs <scene|flow|rpg|launcher|all> [one check of the suite, e.g. walk]
+// Prints PASS/FAIL per check, exits non-zero on any failure, and leaves screenshots in
+// tools/retr0bit/shots/.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { launch, sleep, until } from './cdp.mjs';
+import { serve } from './serve.mjs';
+
+const SHOTS = new URL('./shots/', import.meta.url);
+mkdirSync(SHOTS, { recursive: true });
+let pass = 0, fail = 0;
+const ok = (cond, label, detail = '') => {
+  cond ? pass++ : fail++;
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}${!cond && detail ? '  — ' + String(detail).slice(0, 300) : ''}`);
+};
+const shot = async (b, name) => writeFileSync(new URL(name + '.png', SHOTS), await b.screenshot());
+
+// luminance spread of the 3D canvas, read in the same task as a render (so the buffer is still there)
+const CANVAS_STATS = `(() => {
+  const a = window.__arcade || window.__r0b.arcade; a.renderNow();
+  const src = document.querySelector('canvas#arcade'), c = document.createElement('canvas'); c.width = 64; c.height = 40;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0, 64, 40);
+  const d = g.getImageData(0, 0, 64, 40).data; let s = 0, s2 = 0, n = d.length / 4;
+  for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; s += l; s2 += l * l; }
+  return { mean: s / n, sd: Math.sqrt(s2 / n - (s / n) ** 2) };
+})()`;
+
+async function suiteScene(origin) {
+  console.log('\n# scene');
+  const b = await launch(origin + '/tools/retr0bit/dev/scene.html', { width: 1280, height: 800 });
+  try {
+    const up = await until(() => b.evaluate('!!window.__arcade'), 40000);
+    ok(up, 'the street loads within 40 s', b.log.join(' | '));
+    if (!up) return;
+    await b.evaluate('window.__arcade.interiorReady()');
+    for (const stop of ['street', 'inside', 'm1', 'm2', 'm3']) {
+      await b.evaluate(`window.__arcade.goTo('${stop}', {instant: true})`);
+      await sleep(300);
+      const st = await b.evaluate(CANVAS_STATS);
+      ok(st.sd > 6, `${stop}: the canvas shows a picture`, JSON.stringify(st));
+      await shot(b, 'scene-' + stop);
+      if (stop.startsWith('m')) {
+        const q = await b.evaluate(`window.__arcade.screenQuad('${stop}')`);
+        const ys = q.map(p => p[1]), xs = q.map(p => p[0]);
+        const inside = xs.every(x => x >= 0 && x <= 1280) && ys.every(y => y >= 0 && y <= 800);
+        const h = (Math.max(...ys) - Math.min(...ys)) / 800;
+        ok(inside, `${stop}: the screen is inside the view`, JSON.stringify(q));
+        ok(h >= 0.5, `${stop}: the screen is at least half the view's height`, h.toFixed(3));
+      }
+    }
+    await b.evaluate(`window.__arcade.goTo('street', {instant: true})`);
+    await b.evaluate('window.__arcade.setDoors(true)');
+    ok(await b.evaluate('window.__arcade.doors()') === 1, 'doors open fully');
+    await b.evaluate('window.__arcade.setDoors(false)');
+    ok(await b.evaluate('window.__arcade.doors()') === 0, 'doors close fully');
+    const bloom = await b.evaluate('window.__arcade.bloom && {s: window.__arcade.bloom.strength, t: window.__arcade.bloom.threshold}');
+    ok(bloom && bloom.s <= 0.35 && bloom.t >= 1.15, 'bloom within the v3 ceiling', JSON.stringify(bloom));
+    ok(b.log.length === 0, 'no console errors', b.log.join(' | '));
+  } finally { b.close(); }
+}
+
+
+// ---- the page itself (main.js), driven like a visitor would ----
+const KEY = { ArrowDown: 40, ArrowUp: 38, Tab: 9, Enter: 13, m: 77 };
+async function key(b, k) {
+  const e = { key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: KEY[k] };
+  if (k === 'Enter') e.text = '\r';
+  if (k.length === 1) e.text = k;
+  await b.send('Input.dispatchKeyEvent', { type: e.text ? 'keyDown' : 'rawKeyDown', ...e });
+  await b.send('Input.dispatchKeyEvent', { type: 'keyUp', ...e });
+}
+async function click(b, selector) {
+  const r = await b.evaluate(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; })()`);
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await b.send('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
+}
+// one flick of the wheel: 20 events at once, through the page's own listener and gate. (Sent with
+// CDP Input.dispatchMouseEvent, each waits for a frame, and SwiftShader manages ~4 a second, so a
+// flick would arrive spread over 4 s and rightly read as several.)
+const wheel = (b, n = 20) => b.evaluate(`for (let i = 0; i < ${n}; i++)
+  window.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, deltaMode: 0, cancelable: true, bubbles: true }))`);
+const state = b => b.evaluate('window.__r0b.state()');
+// a step is done when the camera has arrived at its machine and nothing is moving
+const stopOf = id => ({ street: 'street', rpg: 'm1', launcher: 'm2', soon: 'm3' })[id.split('-')[0]];
+const settled = (b, id) => until(() => b.evaluate(`(() => { const s = window.__r0b.state(), a = window.__r0b.arcade;
+  return s.step === '${id}' && a.at() === '${stopOf(id)}' && !a.moving() && a.doors() % 1 === 0; })()`), 12000);
+const COUNT_AUDIO = `(() => { const A = window.AudioContext; if (!A) return; window.__audio = 0;
+  window.AudioContext = class extends A { constructor(...a) { super(...a); window.__audio++; } }; })()`;
+
+async function open(origin, path, opts = {}) {
+  const b = await launch(null, opts);
+  await b.send('Page.addScriptToEvaluateOnNewDocument', { source: COUNT_AUDIO });
+  if (opts.block) {
+    await b.send('Fetch.enable', { patterns: [{ urlPattern: '*' + opts.block + '*' }] });
+    b.on('Fetch.requestPaused', p => b.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'Failed' }));
+  }
+  await b.goto(origin + path);
+  if (!opts.noWait) await until(() => b.evaluate("!!window.__r0b && document.body.classList.contains('is-3d')"), 40000);
+  return b;
+}
+const STEPS = ['street', 'rpg-home', 'rpg-workshop', 'rpg-hall', 'rpg-gate', 'launcher-video', 'launcher-weather',
+  'launcher-time', 'launcher-palette', 'launcher-drawer', 'launcher-limit', 'launcher-play', 'soon-note'];
+const visible = sel => `(() => { const e = document.querySelector('${sel}'); return !!e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; })()`;
+
+const FLOW = {
+  async walk(o) {
+    const b = await open(o, '/retr0bit/?debug=1');
+    try {
+      const s0 = await state(b);
+      ok(s0.unlocked === false && (await b.evaluate('window.__audio')) === 0, 'walk: no sound before the first click', JSON.stringify(s0));
+      await click(b, '#enter');
+      ok(await until(() => b.evaluate('window.__r0b.arcade.doors() === 1'), 8000), 'walk: CLICK TO ENTER opens the doors');
+      ok((await b.evaluate('window.__audio')) >= 1 && (await state(b)).unlocked, 'walk: sound starts on that click');
+      await until(() => b.evaluate("window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 8000);
+      let i = 0, oneAtATime = true, paths = true;
+      for (let g = 0; g < 12; g++) {
+        await wheel(b);
+        await sleep(900);
+        const next = STEPS[i + 1];
+        if (!(await settled(b, next))) { oneAtATime = false; break; }
+        i++;
+        const path = await b.evaluate('location.pathname');
+        const want = next.startsWith('launcher-') ? '/retr0bit/minimal-retro-launcher/' : '/retr0bit/';
+        if (path !== want) paths = false;
+      }
+      ok(oneAtATime && i === 12, 'walk: 12 wheel gestures step through all 13 steps, one at a time', `stopped at ${STEPS[i]} (${(await state(b)).step})`);
+      ok(paths, 'walk: the address follows the machine');
+      await shot(b, 'flow-end');
+      ok(b.log.length === 0, 'walk: no console errors', b.log.join(' | '));
+    } finally { b.close(); }
+  },
+  async reload(o) {
+    const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1');
+    try {
+      await settled(b, 'launcher-video');
+      await key(b, 'ArrowDown');
+      await settled(b, 'launcher-weather');
+      await b.send('Page.reload');
+      await sleep(500);
+      await until(() => b.evaluate("!!window.__r0b && document.body.classList.contains('is-3d')"), 40000);
+      ok((await state(b)).step === 'launcher-video', 'reload: back on the video', (await state(b)).step);
+      ok(await until(() => b.evaluate(visible('#start-minimal-retro-launcher')), 8000), 'reload: PRESS START shows');
+    } finally { b.close(); }
+  },
+  async deeplink(o) {
+    const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1');
+    try {
+      ok(await settled(b, 'launcher-video'), 'deeplink: opens on the video', (await state(b)).step);
+      ok(await b.evaluate(visible('#start-minimal-retro-launcher')), 'deeplink: PRESS START shows');
+      ok(!(await b.evaluate(visible('#enter'))), 'deeplink: no CLICK TO ENTER');
+      const inert = await b.evaluate(`[...document.querySelectorAll('section.screen')].filter(s => s.dataset.step !== 'launcher-video').every(s => s.inert && s.hidden)`);
+      ok(inert, 'deeplink: every other screen is hidden and inert');
+      await shot(b, 'flow-deeplink');
+    } finally { b.close(); }
+  },
+  async mute(o) {
+    const b = await open(o, '/retr0bit/?debug=1');
+    try {
+      const label = "document.getElementById('mute').textContent.trim()";
+      await click(b, '#mute');
+      ok((await b.evaluate(label)) === 'SOUND OFF' && (await b.evaluate("localStorage['retr0bit.muted']")) === '1', 'mute: the button mutes and remembers');
+      await b.send('Page.reload');
+      await sleep(500);
+      await until(() => b.evaluate("!!window.__r0b && document.body.classList.contains('is-3d')"), 40000);
+      ok((await b.evaluate(label)) === 'SOUND OFF', 'mute: still muted after a reload');
+      await key(b, 'm');
+      ok((await b.evaluate(label)) === 'SOUND ON', 'mute: the M key turns sound back on');
+    } finally { b.close(); }
+  },
+  async phone(o) {
+    const b = await open(o, '/retr0bit/?debug=1', { width: 390, height: 844, mobile: true });
+    try {
+      ok((await state(b)).mode === 'flat', 'phone: flat mode', JSON.stringify(await state(b)));
+      ok(/TAP/.test(await b.evaluate("document.getElementById('enter').textContent")), 'phone: TAP TO ENTER');
+      await click(b, '#enter');
+      await until(() => b.evaluate("window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 10000);
+      await key(b, 'ArrowDown');
+      await settled(b, 'rpg-home');
+      const r = await b.evaluate(`(() => { const r = document.querySelector('[data-step="rpg-home"]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
+      ok(r[0] <= 0 && r[1] <= 0 && r[2] >= 390 && r[3] >= 844, 'phone: the screen fills the phone', JSON.stringify(r));
+      ok((await state(b)).paused, 'phone: 3D paused behind it');
+      await shot(b, 'flow-phone');
+    } finally { b.close(); }
+  },
+  async resize(o) {
+    const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1');
+    try {
+      await settled(b, 'launcher-video');
+      await b.resize(390, 844, true);
+      await sleep(600);
+      let s = await state(b);
+      ok(s.mode === 'flat' && s.step === 'launcher-video', 'resize: to a phone keeps the step', JSON.stringify(s));
+      await b.resize(1280, 800, false);
+      await sleep(600);
+      s = await state(b);
+      ok(s.mode === 'overlay' && s.step === 'launcher-video', 'resize: back to desktop keeps the step', JSON.stringify(s));
+    } finally { b.close(); }
+  },
+  async hidden(o) {
+    const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1');
+    try {
+      await settled(b, 'launcher-video');
+      const set = v => b.evaluate(`Object.defineProperty(document, 'visibilityState', {value: '${v}', configurable: true});
+        Object.defineProperty(document, 'hidden', {value: ${v === 'hidden'}, configurable: true});
+        document.dispatchEvent(new Event('visibilitychange'))`);
+      await set('hidden');
+      ok((await state(b)).paused && (await b.evaluate("document.getElementById('promo').paused")), 'hidden: 3D and video pause');
+      await set('visible');
+      ok(!(await state(b)).paused && (await settled(b, 'launcher-video')), 'hidden: back again, resumed and settled');
+    } finally { b.close(); }
+  },
+  async fallback(o) {
+    let b = await open(o, '/retr0bit/?debug=1', { block: 'arcade-street.glb', noWait: true });
+    try {
+      ok(await until(() => b.evaluate("document.body.classList.contains('is-fallback')"), 13000), 'fallback: a failed 3D load gives the stacked page');
+      const shown = await b.evaluate(`[...document.querySelectorAll('section.screen')].filter(s => !s.hidden && s.getClientRects().length).length`);
+      ok(shown === 12, 'fallback: all 12 screens readable', shown);
+      ok(await b.evaluate(visible('#mute')), 'fallback: the sound button is there');
+    } finally { b.close(); }
+    b = await open(o, '/retr0bit/?debug=1', { noWait: true, args: ['--disable-webgl', '--disable-3d-apis'] });
+    try {
+      ok(await until(() => b.evaluate("document.body.classList.contains('is-fallback')"), 3000), 'fallback: no WebGL gives the stacked page at once');
+    } finally { b.close(); }
+  },
+  async reduced(o) {
+    // a smaller desktop window keeps SwiftShader's frames short, and the timing is taken in the page
+    const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1', { reducedMotion: true, width: 800, height: 520 });
+    try {
+      await settled(b, 'launcher-video');
+      await b.evaluate(`window.__t0 = 0; window.__t1 = 0;
+        addEventListener('keydown', () => { window.__t0 = performance.now(); }, { capture: true, once: true });
+        (function poll() { const s = window.__r0b.state(), a = window.__r0b.arcade;
+          if (window.__t0 && s.step === 'rpg-gate' && a.at() === 'm1' && !a.moving()) window.__t1 = performance.now();
+          else setTimeout(poll, 5); })()`);
+      await key(b, 'ArrowUp');
+      await until(() => b.evaluate('window.__t1 > 0'), 5000, 20);
+      const ms = Math.round(await b.evaluate('window.__t1 - window.__t0'));
+      ok(ms <= 400, 'reduced: a step between machines takes at most 400 ms', ms + ' ms');
+      const q = "window.__r0b.arcade.camera.quaternion.toArray().map(v => v.toFixed(5)).join()";
+      await sleep(800);                       // let a frame or two draw the new stop
+      const before = await b.evaluate(q);
+      await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 50, y: 60 });
+      await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 760, y: 480 });
+      await sleep(600);
+      ok((await b.evaluate(q)) === before, 'reduced: the mouse does not move the camera');
+    } finally { b.close(); }
+  },
+  async keyboard(o) {
+    const b = await open(o, '/retr0bit/?debug=1');
+    try {
+      let reached = false;
+      for (let i = 0; i < 6 && !reached; i++) { await key(b, 'Tab'); reached = await b.evaluate("document.activeElement.id === 'enter'"); }
+      ok(reached, 'keyboard: Tab reaches CLICK TO ENTER');
+      await key(b, 'Enter');
+      ok(await until(() => b.evaluate("window.__r0b.arcade.doors() === 1 && window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 10000), 'keyboard: Enter opens the doors and walks in');
+      await key(b, 'ArrowDown');
+      ok(await settled(b, 'rpg-home'), 'keyboard: ArrowDown steps to the first machine');
+      await key(b, 'ArrowUp');
+      ok(await settled(b, 'street') && await until(() => b.evaluate('window.__r0b.arcade.doors() === 0'), 4000), 'keyboard: back at the street, the doors close');
+    } finally { b.close(); }
+  },
+};
+async function suiteFlow(origin) {
+  console.log('\n# flow');
+  const only = process.argv[3];
+  for (const [name, fn] of Object.entries(FLOW)) if (!only || only === name) await fn(origin);
+}
+
+// ---- machine 1: the town ----
+async function suiteRpg(origin) {
+  console.log('\n# rpg');
+  const b = await open(origin, '/retr0bit/?debug=1');
+  const norm = "s => s.replace(/\\s+/g, ' ').trim()";
+  // the hero has reached `stop` and the box has typed that screen's whole text
+  const said = stop => until(() => b.evaluate(`(() => { const n = ${norm}, r = window.__r0b.rpg;
+    const sec = document.querySelector('[data-step="rpg-${stop}"]'), box = sec && sec.querySelector('.typed');
+    return !!r && r.current() === '${stop}' && !!box && n(box.textContent) === n(sec.querySelector('p').textContent); })()`), 20000, 200);
+  try {
+    await click(b, '#enter');
+    await until(() => b.evaluate("window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 10000);
+    for (const stop of ['home', 'workshop', 'hall']) {
+      await key(b, 'ArrowDown');
+      await settled(b, 'rpg-' + stop);
+      ok(await said(stop), `rpg: ${stop} — the hero is there and the box says the screen's text`);
+      if (stop === 'hall') await shot(b, 'rpg-hall');
+    }
+    await key(b, 'ArrowUp');
+    await settled(b, 'rpg-workshop');
+    ok(await said('workshop'), 'rpg: stepping back from the hall walks the hero back to the workshop');
+    await key(b, 'ArrowDown');
+    await settled(b, 'rpg-hall');
+    await said('hall');
+    await key(b, 'ArrowDown');
+    await settled(b, 'rpg-gate');
+    ok(await said('gate'), 'rpg: gate — the hero is there and the box says the screen\'s text');
+    ok(b.log.length === 0, 'rpg: no console errors', b.log.join(' | '));
+  } finally { b.close(); }
+}
+
+const SUITES = { scene: suiteScene, flow: suiteFlow, rpg: suiteRpg };
+const which = process.argv[2] || 'all';
+const { server, port } = await serve(0);
+const origin = `http://127.0.0.1:${port}`;
+try {
+  for (const [name, fn] of Object.entries(SUITES)) if (which === 'all' || which === name) await fn(origin);
+} catch (e) {
+  ok(false, 'suite crashed', e.stack);
+} finally {
+  server.close();
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

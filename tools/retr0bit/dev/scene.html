@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>retr0bit scene bench</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="arcade"></canvas>
+<script type="module">
+// A bench for scene.js alone (no walk, no HTML screens): the browser check drives it.
+import { createArcade } from '/retr0bit/js/scene.js';
+const q = new URLSearchParams(location.search);
+window.__arcade = await createArcade(document.getElementById('arcade'), { phone: q.has('phone'), reducedMotion: q.has('reduced') });
+if (q.get('stop')) window.__arcade.goTo(q.get('stop'), { instant: true });
+</script>
+</body>
+</html>
