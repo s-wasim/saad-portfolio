@@ -97,11 +97,20 @@ class Pages(unittest.TestCase):
     def test_links(self):
         for p in ARCADE:
             h = read(p)
-            self.assertIn('href="https://play.google.com/store/apps/details?id=com.swasim.minretrolauncher"', h)
+            self.assertIn('href="https://play.google.com/store/apps/details?id=com.retr0bit.minretrolauncher"', h)
+            self.assertNotIn('com.swasim', h)
+            self.assertIn('is under 1 MB to download', h)
+            self.assertNotIn('400 KB', h)
             self.assertIn('mailto:s.w150700@hotmail.com', h)
             self.assertIn('href="/retr0bit/minimal-retro-launcher/privacy/"', h)
             self.assertNotRegex(h, r'<a [^>]*href="/(cv|services)')
             self.assertRegex(h, r'(?s)<button id="mute"[^>]*>.*?SOUND ON</button>')
+
+    def test_play_package(self):
+        play = 'https://play.google.com/store/apps/details?id=com.retr0bit.minretrolauncher'
+        self.assertIn("PLAY_LAUNCHER = '%s'" % play, read('retr0bit/js/machines.js'))
+        self.assertIn('"play": "%s"' % play, read('data/site.json'))
+        self.assertIn("PLAY = '%s'" % play, read('tools/retr0bit/make_qr.py'))
 
     def test_forward(self):
         self.assertIn('url=/retr0bit/', read('retrobit/index.html'))

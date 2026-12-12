@@ -10,7 +10,7 @@ from pathlib import Path
 import segno
 
 ROOT = Path(__file__).resolve().parents[2]
-PLAY = 'https://play.google.com/store/apps/details?id=com.swasim.minretrolauncher'
+PLAY = 'https://play.google.com/store/apps/details?id=com.retr0bit.minretrolauncher'
 
 
 def main():
