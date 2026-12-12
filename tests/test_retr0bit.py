@@ -108,7 +108,7 @@ class Pages(unittest.TestCase):
         self.assertEqual((m['name'], m['operatingSystem'], m['applicationCategory']),
                          ('Minimal Retro Launcher', 'Android', 'LifestyleApplication'))
         self.assertEqual((m['offers']['price'], m['offers']['priceCurrency']), ('0', 'USD'))
-        self.assertEqual(m['url'], 'https://play.google.com/store/apps/details?id=com.swasim.minretrolauncher')
+        self.assertEqual(m['url'], 'https://play.google.com/store/apps/details?id=com.retr0bit.minretrolauncher')
         self.assertEqual(m['publisher'], {'@type': 'Organization', 'name': 'Retr0Bit', 'email': 's.w150700@hotmail.com'})
         for p in ARCADE:
             self.assertIn('<meta property="og:image" content="https://saad-dev.com/retr0bit/media/og.jpg">', read(p), p)
