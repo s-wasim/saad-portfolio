@@ -36,7 +36,7 @@ CV = ROOT / 'cv'
 # never published: sources, tooling and notes (cv/page.html is baked into cv/index.html)
 PRIVATE = ['.git', '.github', '.gitignore', 'docs', 'tools', 'tests', 'data', 'cv/page.html',
            'cv/content.txt', 'Gemfile', 'Gemfile.lock', 'vendor', '_site', '.bundle', '_config.yml',
-           '__pycache__', '.claude']
+           '__pycache__', '.claude', '.superpowers']
 
 
 def read(path):

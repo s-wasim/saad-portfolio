@@ -2,6 +2,7 @@
 Run from the repo root:  python3 -m unittest discover -s tests"""
 import json
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -89,12 +90,19 @@ class Generated(unittest.TestCase):
 class Publish(unittest.TestCase):
     def test_artifact_excludes_sources(self):
         out = Path(tempfile.mkdtemp()) / 'site'
+        self.addCleanup(shutil.rmtree, out.parent, ignore_errors=True)
         build.publish(out)
         for kept in ('index.html', 'CNAME', 'robots.txt', 'sitemap.xml', 'cv/index.html', 'cv/vendor/dc-runtime.js',
                      'services/index.html', 'services/websites/index.html', 'cv/work/document-pipeline/index.html'):
             self.assertTrue((out / kept).exists(), kept)
-        for private in ('docs', 'tools', 'tests', 'data', 'cv/page.html', 'cv/content.txt', '.github', '.git'):
+        for private in ('docs', 'tools', 'tests', 'data', 'cv/page.html', 'cv/content.txt', '.github', '.git',
+                        '.superpowers'):
             self.assertFalse((out / private).exists(), private)
+
+    def test_local_plan_workspace_is_never_copied(self):
+        # .superpowers/ is git-ignored scratch (plan ledgers, test temp dirs) that can grow to
+        # gigabytes; a local build or test run must not copy it into the artifact.
+        self.assertIn('.superpowers', build.PRIVATE)
 
 
 if __name__ == '__main__':
