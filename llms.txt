@@ -33,7 +33,7 @@ Fixed quotes after a free 20-minute audit; 50% up front, 50% on delivery; two mo
 
 Retr0Bit is Saad's label for small, pixel-art Android apps. The developer page is an arcade you walk through, one machine per app: https://saad-dev.com/retr0bit/.
 
-- [Minimal Retro Launcher](https://saad-dev.com/retr0bit/minimal-retro-launcher/): A pixel-art home screen with a live weather sky and a gentle screen-time limit. Free on Google Play: https://play.google.com/store/apps/details?id=com.retr0bit.minretrolauncher
+- [Minimal Retro Launcher](https://saad-dev.com/retr0bit/minimal-retro-launcher/): A pixel-art home screen with your real sky: weather, fog, smog and a time limit. Free on Google Play: https://play.google.com/store/apps/details?id=com.retr0bit.minretrolauncher
 
 ## Profiles
 
