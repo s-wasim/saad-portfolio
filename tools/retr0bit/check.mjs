@@ -377,7 +377,80 @@ const FLOW = {
       ok(await settled(b, 'street') && await until(() => b.evaluate('window.__r0b.arcade.doors() === 0'), 4000), 'keyboard: back at the street, the doors close');
     } finally { b.close(); }
   },
+  // the scroll helper: where CLICK TO ENTER sat, dressed the same, half a second after each landing
+  async hint(o) {
+    const b = await open(o, '/retr0bit/?debug=1');
+    try {
+      const enter = await b.evaluate(LOOK('#enter'));
+      await sleep(1200);
+      ok(!(await hintOn(b)), 'hint: none on the street, where CLICK TO ENTER is');
+      await click(b, '#enter');
+      await until(() => b.evaluate("window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 8000);
+      ok(await until(() => hintOn(b), 4000), 'hint: shows once inside');
+      const hint = await b.evaluate(LOOK('#scroll-hint .say'));
+      ok(hint.text === 'SCROLL ON' && hint.arrow === 'down', 'hint: SCROLL ON, arrow down, with a mouse', JSON.stringify(hint));
+      ok(Math.abs(hint.cx - enter.cx) < 2 && Math.abs(hint.bottom - enter.bottom) < 2, 'hint: sits where CLICK TO ENTER was',
+        JSON.stringify({ enter, hint }));
+      const dress = ['color', 'bg', 'border', 'radius', 'font', 'size', 'pad'];
+      ok(dress.every(k => hint[k] === enter[k]), 'hint: dressed like CLICK TO ENTER',
+        dress.filter(k => hint[k] !== enter[k]).map(k => `${k}: ${enter[k]} vs ${hint[k]}`).join('; '));
+      ok(hint.events === 'none', 'hint: clicks and taps pass through it');
+      await wheel(b);
+      ok(!(await b.evaluate("document.getElementById('scroll-hint').classList.contains('on')")), 'hint: goes the moment the walk moves');
+      await settled(b, 'rpg-home');
+      ok(await until(() => hintOn(b), 4000), 'hint: back after landing on the next section');
+      const gaps = await b.evaluate(`(() => { const L = window.__r0b.hintLog, g = [];
+        for (let i = 1; i < L.length; i++) if (L[i].ev === 'show' && L[i - 1].ev === 'arm') g.push(Math.round(L[i].t - L[i - 1].t));
+        return g; })()`);
+      ok(gaps.length >= 2 && gaps.every(g => g >= 490 && g < 1500), 'hint: shows half a second after each landing', JSON.stringify(gaps));
+      await shot(b, 'flow-hint');
+    } finally { b.close(); }
+  },
+  async hintEnd(o) {
+    const b = await open(o, '/retr0bit/minimal-retro-launcher/?debug=1');
+    try {
+      await settled(b, 'launcher-video');
+      ok(await until(() => hintOn(b), 4000), 'hint: shows on a deep link, once landed');
+      // the launcher's screens share one stop: put the walk on its last screen, one step from the end
+      await b.evaluate("window.__r0b.walk.jump('launcher-play')");
+      await key(b, 'ArrowDown');
+      ok(await settled(b, 'soon-note'), 'hint: one step down reaches the last machine', JSON.stringify(await state(b)));
+      await sleep(1500);
+      ok(!(await hintOn(b)), 'hint: none on the last machine, nothing below it', JSON.stringify(await state(b)));
+      await key(b, 'ArrowUp');
+      await settled(b, 'launcher-play');
+      ok(await until(() => hintOn(b), 4000), 'hint: back when walking up from the end');
+    } finally { b.close(); }
+  },
+  async hintPhone(o) {
+    const b = await open(o, '/retr0bit/?debug=1', { width: 390, height: 844, mobile: true });
+    try {
+      const enter = await b.evaluate(LOOK('#enter'));
+      await click(b, '#enter');
+      await until(() => b.evaluate("window.__r0b.arcade.at() === 'inside' && !window.__r0b.arcade.moving()"), 10000);
+      await key(b, 'ArrowDown');
+      await settled(b, 'rpg-home');
+      ok(await until(() => hintOn(b), 4000), 'hint (phone): shows over the full-screen machine');
+      const hint = await b.evaluate(LOOK('#scroll-hint .say'));
+      ok(hint.text === 'SWIPE UP' && hint.arrow === 'up', 'hint (phone): SWIPE UP, arrow up', JSON.stringify(hint));
+      ok(Math.abs(hint.cx - enter.cx) < 2 && Math.abs(hint.bottom - enter.bottom) < 2, 'hint (phone): sits where TAP TO ENTER was',
+        JSON.stringify({ enter, hint }));
+      const top = await b.evaluate(`(() => { const z = e => +getComputedStyle(e).zIndex || 0;
+        return z(document.getElementById('scroll-hint')) > z(document.querySelector('[data-step="rpg-home"]')); })()`);
+      ok(top, 'hint (phone): drawn above the machine screen');
+      await shot(b, 'flow-hint-phone');
+    } finally { b.close(); }
+  },
 };
+// the look of a prompt: its box, words and dress, to hold the helper against CLICK TO ENTER
+const LOOK = sel => `(() => { const e = document.querySelector('${sel}'), r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  const a = e.querySelector('.arrow');
+  return { cx: Math.round(r.x + r.width / 2), bottom: Math.round(r.bottom), text: e.textContent.trim(),
+    arrow: a ? a.dataset.dir : null, events: s.pointerEvents, color: s.color, bg: s.backgroundColor,
+    border: s.borderTopColor + ' ' + s.borderTopWidth, radius: s.borderTopLeftRadius, font: s.fontFamily + ' ' + s.fontWeight,
+    size: s.fontSize, pad: s.padding }; })()`;
+const hintOn = b => b.evaluate(`(() => { const e = document.getElementById('scroll-hint');
+  return !!e && e.classList.contains('on') && +getComputedStyle(e).opacity > .5 && e.getClientRects().length > 0; })()`);
 async function suiteFlow(origin) {
   console.log('\n# flow');
   const only = process.argv[3];

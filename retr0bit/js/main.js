@@ -8,10 +8,13 @@ import { createGate, bindInput } from './input.js';
 import { createMuteStore, createSound, bindMuteButton } from './sound.js';
 import { createScreenLayer } from './screen-layer.js';
 import { createLauncher } from './launcher.js';
+import { createHint, hintText } from './hint.js';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
+const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const PHONE = matchMedia('(max-width: 767px), (max-height: 500px) and (pointer: coarse)');
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)');
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 const mode = () => (PHONE.matches ? 'flat' : 'overlay');
 const videos = () => [...document.querySelectorAll('video')];
@@ -42,6 +45,18 @@ async function boot() {
   body.classList.add('is-3d');
   dispatchEvent(new Event('resize'));     // the canvas has a size now
 
+  // the scroll helper: half a second after each landing, inside and short of the last machine
+  const hintLog = [];
+  const hintEl = document.createElement('div');
+  hintEl.id = 'scroll-hint';
+  hintEl.setAttribute('aria-hidden', 'true');   // the walk isn't read aloud: #plain is the way in for screen readers
+  hintEl.innerHTML = '<span class="say"><span class="words"></span><i class="arrow"></i></span>';
+  body.append(hintEl);
+  const hint = createHint(hintEl, { onChange: DEBUG ? ev => hintLog.push({ ev, t: performance.now() }) : undefined });
+  const landed = () => {
+    if (!lock && body.classList.contains('entered') && !body.classList.contains('at-end')) hint.arm(); else hint.hide();
+  };
+
   const walk = createWalk(steps, startId);
   const layer = createScreenLayer(sections, { quad: stop => arcade.screenQuad(stop), mode });
   arcade.onFrame(() => layer.update());
@@ -58,6 +73,8 @@ async function boot() {
     if (body.classList.contains('is-fallback')) return;
     if (err) console.info('retr0bit: the room did not load, showing the plain page —', err.message);
     lock = true;
+    hint.hide();
+    hintEl.remove();
     arcade.pause();
     sound.music(false);
     sound.hum(false);
@@ -110,6 +127,7 @@ async function boot() {
   }
 
   async function arrive(from, to) {
+    hint.hide();
     const travel = from.stop !== to.stop || arcade.at() !== to.stop;
     if (from.machine === 'retr0bit' && to.machine !== 'retr0bit') sound.music(false);   // the tune ends as you walk away
     if (lit(from) && from.stop !== to.stop) {
@@ -129,6 +147,7 @@ async function boot() {
     } else if (to.machine) sound.play('step');
     show(to, { travelled: travel });
     walk.settle();
+    landed();
   }
 
   async function onStep(dir) {
@@ -151,6 +170,7 @@ async function boot() {
       await arcade.setDoors(true);
       await arcade.goTo('inside');
       walk.unlock();
+      landed();
     } catch (err) { toStacked(err); }
     entering = false;
   });
@@ -186,18 +206,21 @@ async function boot() {
     const flat = mode() === 'flat';
     body.classList.toggle('is-flat', flat);
     enter.textContent = flat ? 'TAP TO ENTER' : 'CLICK TO ENTER';
+    const swipe = flat || TOUCH.matches;
+    hintEl.querySelector('.words').textContent = hintText(swipe);
+    hintEl.querySelector('.arrow').dataset.dir = swipe ? 'up' : 'down';
     if (!lock && !arcade.moving()) setPaused(flat && !!walk.current().machine);
     layer.update();
   };
   addEventListener('resize', onMode);
   onMode();
 
-  if (new URLSearchParams(location.search).get('debug') === '1') {
+  if (DEBUG) {
     rpgReady.then(rpg => { window.__r0b.rpg = rpg; }, () => {});
     window.__r0b = {
-      walk, arcade, sound, store, launcher,
+      walk, arcade, sound, store, launcher, hintLog,
       state: () => ({ step: walk.current().id, doors: arcade.doors(), mode: mode(), muted: store.muted(),
-        unlocked: sound.unlocked(), paused: arcade.paused() }),
+        unlocked: sound.unlocked(), paused: arcade.paused(), hint: hint.shown() }),
     };
   }
 
@@ -214,6 +237,7 @@ async function boot() {
   }
   show(first);
   lock = false;
+  landed();
 }
 
 boot();

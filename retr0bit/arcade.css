@@ -127,6 +127,28 @@ html:has(.is-3d) { overflow: hidden; height: 100%; }
 /* once through the doors, the prompt goes */
 .is-3d.entered #enter { display: none; }
 
+/* ---- the scroll helper (hint.js): half a second after each landing, where CLICK TO ENTER sat and
+   dressed the same, so visitors know the arcade walks on as they scroll. Clicks pass through it. ---- */
+#scroll-hint { display: none; }
+.is-3d #scroll-hint { display: block; position: fixed; inset: auto 0 max(6vh, env(safe-area-inset-bottom)) 0; z-index: 40;
+  text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.is-3d #scroll-hint.on { opacity: 1; visibility: visible; transition: opacity .25s; }
+#scroll-hint .say { display: inline-block; font: 700 clamp(1rem, 2.6vw, 1.4rem)/normal var(--pixel); letter-spacing: .03em;
+  padding: .8rem 1.4rem; color: var(--yellow); background: rgba(20, 16, 50, .82); border: 2px solid var(--zero); border-radius: 6px;
+  animation: blink 1.6s steps(2, jump-none) infinite; }
+/* a pixel arrow (the pixel font has none): a 7 x 7 grid, shaft and stepped head */
+#scroll-hint .arrow { display: inline-block; width: .7em; height: .7em; margin-left: .55em; vertical-align: -.02em; background: currentColor;
+  clip-path: polygon(28.57% 0, 71.43% 0, 71.43% 42.86%, 100% 42.86%, 100% 57.14%, 85.71% 57.14%, 85.71% 71.43%, 71.43% 71.43%,
+    71.43% 85.71%, 57.14% 85.71%, 57.14% 100%, 42.86% 100%, 42.86% 85.71%, 28.57% 85.71%, 28.57% 71.43%, 14.29% 71.43%,
+    14.29% 57.14%, 0 57.14%, 0 42.86%, 28.57% 42.86%); }
+#scroll-hint .arrow[data-dir="up"] { transform: scaleY(-1); }
+/* phones: a machine's screen can scroll to its end without the helper over its last lines */
+.is-flat .screen { padding-bottom: calc(6vh + 76px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) {
+  #scroll-hint .say { animation: none; }
+  .is-3d #scroll-hint, .is-3d #scroll-hint.on { transition: none; }
+}
+
 /* ---- machine 1: the town (canvas) and its dialogue box ---- */
 .rpg-stage { display: none; }
 .is-3d .rpg-stage { display: block; position: absolute; inset: 0; }
