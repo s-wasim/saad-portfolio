@@ -2,7 +2,7 @@
 // own home screen (no app code here: every frame was recorded offline), and the Play stop.
 const MEDIA = '/retr0bit/media/';
 const DEMO = MEDIA + 'demo/';
-const WEATHER = ['sunny', 'partly', 'overcast', 'rain', 'thunder', 'snow'];
+const WEATHER = ['sunny', 'windy', 'fog', 'rain', 'thunder', 'snow', 'smog'];
 const PALETTE_NAMES = { gb: 'GAME BOY', amber: 'CRT AMBER', c64: 'C64 BLUE', mono: 'MONO GREY', plasma: 'PLASMA RED' };
 const LIMIT_MIN = 240;
 

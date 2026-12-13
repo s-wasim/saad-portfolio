@@ -159,7 +159,7 @@ class Media(unittest.TestCase):
     """The promo, the demo recordings and the Play QR (tools/retr0bit/encode_media.sh, record_demo.mjs, make_qr.py)."""
     M = ROOT / 'retr0bit' / 'media'
     D = M / 'demo'
-    WEATHER = ['sunny', 'partly', 'overcast', 'rain', 'thunder', 'snow']
+    WEATHER = ['sunny', 'windy', 'fog', 'rain', 'thunder', 'snow', 'smog']
     PALETTES = ['gb', 'amber', 'c64', 'mono', 'plasma']
 
     def test_every_file_exists(self):

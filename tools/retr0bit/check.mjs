@@ -443,14 +443,14 @@ async function suiteLauncher(origin) {
     await key(b, 'm'); await key(b, 'm');
     ok(soundOn && await b.evaluate(clipsMuted), 'launcher: with the sound on, the silent demo clips stay muted');
     let changed = 0, last = null;
-    for (const w of ['partly', 'overcast', 'rain', 'thunder', 'snow', 'sunny']) {
+    for (const w of ['windy', 'fog', 'rain', 'thunder', 'snow', 'smog', 'sunny']) {
       await click(b, `[data-step="launcher-weather"] [data-w="${w}"]`);    // a real mouse click, through the 3D screen
       await sleep(300);
       const src = await b.evaluate(`${sec('launcher-weather')}.querySelector('video.clip.on').getAttribute('src')`);
       if (src && src !== last && src.includes(w)) changed++;
       last = src;
     }
-    ok(changed === 6, 'launcher: each weather button swaps the clip (mouse clicks reach the screen)', changed + '/6');
+    ok(changed === 7, 'launcher: each weather button swaps the clip (mouse clicks reach the screen)', changed + '/7');
     await shot(b, 'launcher-weather');
     // the time and limit sliders scrub their strips
     for (const [id, to] of [['launcher-time', 30], ['launcher-limit', 20]]) {

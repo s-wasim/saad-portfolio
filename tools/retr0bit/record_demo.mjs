@@ -51,10 +51,21 @@ const py = (...a) => execFileSync(PY[0], [PY[1], ...a], { stdio: 'inherit' });
 const ffmpeg = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: 'inherit' });
 
 // weather: 2.4 s at 15 fps, plus 6 frames that demo_frames.py cross-fades into the start (a seamless loop)
-const WEATHER = { sunny: { cloud: 0.05 }, partly: { cloud: 0.45 }, overcast: { cloud: 0.95 }, rain: { precip: 0.6 },
-  thunder: { precip: 0.8, thunder: 1 }, snow: { precip: 0.6, snow: true } };
+// V0.0.1: six of the seven are the app's own renderer, pre-rendered into the bench's sheets (bench-<kind>.webp);
+// the storm stays the bench's own renderer.
+const sheet = name => ({ frames: { name, n: 42, fps: 15, t0: 10 } });
+const WEATHER = {
+  sunny: { ...sheet('sunny'), label: 'FAIR', cloud: 0.4, tempC: 24 },
+  windy: { ...sheet('windy'), label: 'PARTLY CLOUDY', cloud: 0.55, tempC: 16 },
+  fog: { ...sheet('fog'), label: 'FOG', cloud: 0.3, tempC: 6 },
+  rain: { ...sheet('rain'), label: 'RAIN', cloud: 0.85, precip: 0.6, tempC: 14 },
+  thunder: { precip: 0.8, thunder: 1, tempC: 18 },
+  snow: { ...sheet('snow'), label: 'SNOW', cloud: 0.8, precip: 0.6, snow: true, tempC: -6 },
+  smog: { ...sheet('smog'), label: 'SMOG', cloud: 0.15, tempC: 12 },
+};
 for (const [name, s] of Object.entries(WEATHER)) {
-  await set({ cloud: 0.25, precip: 0, snow: false, thunder: 0, ...s });
+  await set({ cloud: 0.25, precip: 0, snow: false, thunder: 0, frames: null, label: null, tempC: 22, ...s });
+  if (s.frames) await b.evaluate(`skySheet(${JSON.stringify(s.frames.name)}).decode().then(() => true)`);
   const dir = `${FRAMES}/weather-${name}`;
   mkdirSync(dir);
   for (let i = 0; i < 42; i++) await capture(`${dir}/${String(i).padStart(3, '0')}.png`, { t: 10 + i / 15 });
@@ -63,7 +74,7 @@ for (const [name, s] of Object.entries(WEATHER)) {
     '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', `${OUT}/weather-${name}.mp4`);
   console.log('weather', name);
 }
-await set({ cloud: 0.25, precip: 0, snow: false, thunder: 0 });
+await set({ cloud: 0.25, precip: 0, snow: false, thunder: 0, frames: null, label: null, tempC: 22 });
 
 // time of day: minutes 0 ... 1400, every 40
 mkdirSync(`${FRAMES}/time`);
