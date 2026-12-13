@@ -1,6 +1,6 @@
 # Privacy Policy — Minimal Retro Launcher
 
-_Effective: **11 December 2026** · Contact: **s.w150700@hotmail.com**_
+_Effective: **13 December 2026** · Contact: **s.w150700@hotmail.com**_
 
 Minimal Retro Launcher ("the app") is a home-screen launcher for Android. It has
 no accounts, no ads, no analytics and no servers of its own. This page lists
@@ -11,7 +11,9 @@ everything the app does with your data.
 **Your location, for weather — only if you allow it.** When you grant location
 permission, the app sends your coordinates (to about 11 metres) to
 [Open-Meteo](https://open-meteo.com/en/terms#privacy) to fetch the local
-weather. That is the only data the app sends anywhere. The request carries no
+weather and air quality, from its forecast service (api.open-meteo.com) and
+its air-quality service (air-quality-api.open-meteo.com). That is the only
+data the app sends anywhere. The request carries no
 identifier for you or your device. The app keeps the last reading on your phone
 so it can show it at start-up. Deny the permission and the app shows no live
 weather; everything else still works.
