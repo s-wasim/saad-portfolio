@@ -93,6 +93,11 @@ def drawer(home, shot, outdir):
     out.mkdir(parents=True, exist_ok=True)
     base = Image.open(home).convert('RGB').resize((W, H))
     tall = Image.open(shot).convert('RGB').resize((W, H), Image.LANCZOS)
+    top, bottom, right = 158, 766, 332
+    bg = tall.getpixel((W // 2, 150))
+    # the list runs to the screen's edge in V0.1.0's capture: blank the strip under the list's
+    # window, so no frozen piece of a row sits below the list while it scrolls
+    tall.paste(Image.new('RGB', (right, H - bottom), bg), (0, bottom))
     # the drawer is one screen: its 6 % scroll is shown by sliding the list part, with the top bar held
     fps, frames = 30, []
     frames += [base] * int(0.5 * fps)
@@ -103,8 +108,6 @@ def drawer(home, shot, outdir):
         f.paste(tall, (round(W * (1 - e)), 0))
         frames.append(f)
     # scroll the app list 6 % while the header, the A-Z index and the gesture bar stay put
-    top, bottom, right = 158, 766, 332
-    bg = tall.getpixel((W // 2, 150))
     for i in range(int(1.4 * fps)):
         t = i / (1.4 * fps - 1)
         dy = round(H * 0.06 * t * t * (3 - 2 * t))
